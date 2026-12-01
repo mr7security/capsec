@@ -49,9 +49,21 @@ qué buscamos medir. Son un punto de partida: se editan desde el panel.
 | Envíos | Cada envío con su estado y progreso; al pulsar, detalle y acciones (recordatorio, reintentar, cerrar, cambiar fecha, borrar) |
 | Quién ha respondido | Una fila por persona y envío: respondido, abierto sin responder, sin abrir o error de envío; al pulsar, sus respuestas |
 | Preguntas | Aciertos por pregunta y reparto de respuestas de cada opción; comentarios de texto libre |
+| Comparativa | Evolución entre envíos, matrices por departamento y envío, mapa de participación frente a nota |
 | Departamentos | Participación y nota media por departamento y por empresa |
 | Personas | Historial de cada persona en todos los envíos |
 | Administración | Nuevo envío, cuestionarios, destinatarios y correo (solo administrador) |
+
+Lectura de las métricas:
+
+- **Del envío a la respuesta**: embudo de destinatarios, correos enviados, enlaces abiertos, respuestas y aprobados.
+- **Aciertos por tema**: cada pregunta de evaluación lleva un tema (se pone en el editor) y el panel agrupa los aciertos por tema.
+- **Comparativa**: evolución entre envíos con su variación, matrices de nota y de participación por departamento y envío, y mapa de participación frente a nota.
+- **Error más común**: en cada pregunta, la opción incorrecta más elegida.
+- **Lista de refuerzo** (pestaña Personas): quien tiene dos o más cuestionarios sin responder o alguna evaluación por debajo del aprobado.
+- **Cuánto tardan en responder** y cuántas respuestas llegan tras un recordatorio.
+- **Resumen para Dirección**: página imprimible o PDF, sin nombres, con lo que haya filtrado en ese momento.
+- **Grupos pequeños**: la nota de un departamento no se muestra si tiene menos respuestas que `min_grupo` (5).
 
 Filtros comunes: envío, empresa y departamento. Todas las tablas se exportan a CSV
 (separado por punto y coma, se abre directamente en Excel). Tema claro u oscuro.
@@ -98,6 +110,7 @@ y se retoma desde la ficha del envío con **Reintentar**.
 - `organizacion`, `firma`, `lema`, `contacto`: textos del correo y del formulario.
 - `aprobado`: nota mínima por defecto para aprobar una evaluación (70).
 - `pausa_envio_segundos`: espera entre correos (1).
+- `min_grupo`: respuestas mínimas para mostrar la nota de un departamento (5).
 - `nombre_servidor`: nombre que se muestra bajo el reloj. Vacío: el nombre de la máquina.
 - `empresas`: nombre de cada sociedad por dominio de correo, para quien no la traiga en el CSV.
 

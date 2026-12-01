@@ -86,6 +86,8 @@ CONFIG_POR_DEFECTO = {
     "aprobado": 70,
     # Segundos de espera entre un correo y el siguiente, para no saturar el servidor de correo.
     "pausa_envio_segundos": 1,
+    # En las vistas por departamento no se muestra la nota de un grupo con menos respuestas que estas.
+    "min_grupo": 5,
     # Textos de los correos y del formulario.
     "firma": "Seguridad de la Información",
     "lema": "La defensa empieza y termina en cada uno de nosotros",
@@ -208,6 +210,7 @@ def limpiar_cuestionario(bruto, cfg):
                     return None, "La pregunta %d es de respuesta única: marca solo una correcta." % n
                 limpia["correctas"] = correctas
                 limpia["explicacion"] = texto(p.get("explicacion"), 800)
+                limpia["tema"] = una_linea(p.get("tema"), 40)
         elif clase == "escala":
             limpia["min"] = una_linea(p.get("min"), 60) or "Nada"
             limpia["max"] = una_linea(p.get("max"), 60) or "Mucho"
@@ -230,7 +233,7 @@ def para_responder(c):
     """El cuestionario tal como lo ve quien responde: sin soluciones."""
     preguntas = []
     for p in c["preguntas"]:
-        preguntas.append({k: v for k, v in p.items() if k not in ("correctas", "explicacion")})
+        preguntas.append({k: v for k, v in p.items() if k not in ("correctas", "explicacion", "tema")})
     return {"titulo": c["titulo"], "descripcion": c.get("descripcion", ""), "tipo": c["tipo"],
             "barajar": bool(c.get("barajar")), "preguntas": preguntas}
 
@@ -544,7 +547,27 @@ class Estado:
             for token, d in envio["destinatarios"].items():
                 self.tokens[token] = eid
                 d["cola"] = False   # lo que quedó a medias al parar el servicio
+        if not demo and self.rellenar_temas():
+            log("Temas de la saga asignados a preguntas que no lo tenían.")
         threading.Thread(target=self.cartero, daemon=True).start()
+
+    def rellenar_temas(self):
+        """Pone el tema de la saga a las preguntas ya cargadas o ya enviadas que no lo tengan."""
+        try:
+            saga = json.loads(ARCHIVO_EJEMPLOS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return 0
+        temas = {p["texto"]: p["tema"] for c in saga for p in c.get("preguntas", []) if p.get("tema")}
+        n = 0
+        with self.cerrojo:
+            for c in list(self.datos["cuestionarios"].values()) + [e["cuestionario"] for e in self.datos["envios"].values()]:
+                for p in c.get("preguntas", []):
+                    if "correctas" in p and not p.get("tema") and p["texto"] in temas:
+                        p["tema"] = temas[p["texto"]]
+                        n += 1
+            if n:
+                self.guardar()
+        return n
 
     def guardar(self):
         if self.demo:
@@ -673,6 +696,7 @@ class Estado:
                 "admin": admin,
                 "admin_activo": self.demo or bool(clave_admin()),
                 "aprobado": self.cfg.get("aprobado", 70),
+                "min_grupo": max(1, int(self.cfg.get("min_grupo", 5) or 1)),
                 "url_base": self.cfg.get("url_base", ""),
                 "correo": {"configurado": self.demo or c["configurado"], "servidor": c["servidor"], "puerto": c["puerto"],
                            "remitente": c["remitente"], "seguridad": c["seguridad"]},
@@ -1050,12 +1074,15 @@ def datos_demo(cfg):
             datos["personas"][email] = {"email": email, "nombre": nombre, "departamento": dep,
                                         "empresa": azar.choice(empresas)}
     acierto_dep = {"Informática": .92, "Dirección": .6, "Producción": .58, "Logística": .62, "Comercial": .7}
-    for n, c in enumerate(list(datos["cuestionarios"].values())[1::-1]):   # la primera evaluación y la encuesta
-        dias = 21 if n == 0 else 6
+    todos = list(datos["cuestionarios"].values())
+    for i, dias, mes in ((0, 34, "octubre"), (1, 21, "noviembre"), (2, 6, "diciembre")):
+        if i >= len(todos):
+            break
+        c, vigente = todos[i], dias < 10
         eid = secrets.token_hex(4)
         envio = {"id": eid, "creado": hace(dias, 8), "estado": "activo", "url_base": "http://localhost:8092",
-                 "limite": (date.today() + timedelta(days=10 if n else -7)).isoformat(),
-                 "titulo": c["titulo"] + (" · noviembre" if n == 0 else " · diciembre"),
+                 "limite": (date.today() + timedelta(days=10 if vigente else 14 - dias)).isoformat(),
+                 "titulo": c["titulo"] + " · " + mes,
                  "asunto": "Cuestionario de ciberseguridad: " + c["titulo"],
                  "mensaje": "Te pedimos unos minutos para responder a este cuestionario.",
                  "cuestionario": copy.deepcopy(c), "destinatarios": {}}
@@ -1065,7 +1092,7 @@ def datos_demo(cfg):
                      respondido=None, respuestas=None, nota=None)
             if azar.random() < .03:
                 d.update(enviado=None, error="El servidor de correo rechaza esta dirección.")
-            elif azar.random() < (.78 if n == 0 else .52):
+            elif azar.random() < (.52 if vigente else .78):
                 cuando = hace(azar.randint(max(0, dias - 9), dias - 1) if dias > 1 else 0, azar.randint(8, 17))
                 prob = acierto_dep.get(p["departamento"], .68)
                 resp = {}
@@ -1094,7 +1121,7 @@ def datos_demo(cfg):
             else:
                 if azar.random() < .35:
                     d["abierto"] = hace(max(0, dias - 2), 10)
-                if azar.random() < .6 and n == 0:
+                if azar.random() < .6 and not vigente:
                     d.update(recordatorios=1, ultimo_recordatorio=hace(dias - 5, 8))
             envio["destinatarios"][token] = d
         datos["envios"][eid] = envio

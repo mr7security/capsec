@@ -249,6 +249,17 @@ textarea:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
 .resp-op.bien em{color:var(--ok)} .resp-op.mal em{color:var(--error)}
 .columnas rect{fill:var(--oro)} .columnas rect:hover{fill:var(--oro2)}
 .columnas line{stroke:var(--linea)}
+.matriz td,.matriz th{text-align:center}
+.matriz td:first-child,.matriz th:first-child{text-align:left}
+.matriz th{white-space:normal;min-width:92px;max-width:150px;line-height:1.25;vertical-align:bottom}
+.cel{display:block;font-family:var(--mono);font-weight:600;border-radius:4px;padding:6px 4px;min-width:64px}
+.cel.ok{background:rgba(92,192,138,.2);color:var(--ok)} .cel.aviso{background:rgba(232,163,61,.2);color:var(--aviso)}
+.cel.mal{background:rgba(236,112,99,.2);color:var(--error)} .cel.nada{color:var(--tenue);font-weight:400}
+.mapa{max-width:760px;margin:0 auto}
+.mapa circle{fill:var(--oro);stroke:var(--fondo);stroke-width:1.5} .mapa line{stroke:var(--linea)} .mapa line.eje{stroke:var(--tenue);stroke-dasharray:4 4}
+.mapa text.et{fill:var(--texto);font-family:var(--sans);font-size:11.5px} .mapa text.zona{fill:var(--tenue);font-family:var(--sans);font-size:11px}
+.error-comun{margin-top:12px;padding:9px 11px;border-left:3px solid var(--error);background:var(--panel2);border-radius:0 4px 4px 0;font-size:13px;color:var(--suave)}
+.error-comun b{color:var(--texto)}
 td.acc{text-align:right}
 td.acc .btn{padding:4px 9px;margin-left:4px}
 </style>
@@ -298,6 +309,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
     <button role="tab" data-tab="envios">Envíos</button>
     <button role="tab" data-tab="respuestas">Quién ha respondido</button>
     <button role="tab" data-tab="preguntas">Preguntas</button>
+    <button role="tab" data-tab="comparativa">Comparativa</button>
     <button role="tab" data-tab="departamentos">Departamentos</button>
     <button role="tab" data-tab="personas">Personas</button>
     <button role="tab" data-tab="admin" id="tab-admin" hidden>Administración</button>
@@ -331,6 +343,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
 var NE={cuestionario:"",titulo:"",asunto:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
+var PREF="";
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
 
@@ -373,6 +386,91 @@ function statsPregunta(p,fs){
     if(p.tipo==="unica")s.cuenta[v]++;else if(p.tipo==="multiple")v.forEach(function(i){s.cuenta[i]++});else{s.escala[v-1]++;s.suma+=v}
     if(acierta(p,v))s.aciertos++});
   return s;
+}
+
+/* --------------------------------------------------------------- métricas */
+function ordenEnvios(es){return es.slice().sort(function(a,b){return a.creado.localeCompare(b.creado)})}
+function anterior(e,soloEval){var prev=null;ordenEnvios(D.envios).forEach(function(x){if(x.creado<e.creado&&(!soloEval||x.cuestionario.tipo==="evaluacion"))prev=x});return prev}
+function delta(v,sufijo){if(v==null)return"";var r=Math.round(v*10)/10;return '<span class="delta '+(r>0?"sube":r<0?"baja":"igual")+'">'+(r>0?"▲ +":r<0?"▼ ":"= ")+String(r).replace(".",",")+(sufijo||"")+'</span>'}
+function pocas(g){return g.notas.length<D.min_grupo}
+function notaGrupo(g){return g.media==null?'<span class="suave">–</span>':pocas(g)?'<span class="suave" title="Menos de '+D.min_grupo+' respuestas: no se muestra para no señalar a nadie">oculta</span>':'<b style="color:'+colorTono(tonoNota(g.media,D.aprobado))+'">'+n1(g.media)+'</b>'}
+function pasosEmbudo(fs){var R=resumen(fs),ab=fs.filter(function(f){return f.d.abierto||f.d.respondido}).length;
+  var p=[["Destinatarios",R.total,"var(--azul)",""],["Correo enviado",R.enviados,"var(--lila)",""],["Abrieron el enlace",ab,"var(--aviso)",""],["Respondieron",R.respondidos,"var(--oro)",""]];
+  if(R.notas.length)p.push(["Aprobaron",R.aprobados,"var(--ok)",pct(R.aprobados,R.notas.length)+" % de las evaluaciones"]);
+  p.eval=R.notas.length;
+  return p.map(function(x){return{t:x[0],v:x[1],p:x[3]||pct(x[1],R.total)+" %",corto:x[3]?x[3].split(" de ")[0]+" *":pct(x[1],R.total)+" %",color:x[2]}})}
+function embudo(fs){var ps=pasosEmbudo(fs),tot=ps[0].v||1,peor=null;
+  for(var i=1;i<4;i++){var cae=ps[i-1].v-ps[i].v;if(!peor||cae>peor.cae)peor={cae:cae,de:ps[i-1].t,a:ps[i].t}}
+  return listaBar(ps.map(function(x){return{t:x.t,v:x.v,n:x.v+" · "+x.corto,color:x.color}}),{max:tot})+'<div class="pie-tabla">'+(peor&&peor.cae>0?'La mayor pérdida está entre «'+peor.de+'» y «'+peor.a+'»: '+peor.cae+' persona'+(peor.cae===1?"":"s")+'. ':'')+(ps.length>4?'* Sobre las evaluaciones respondidas; las encuestas no tienen nota.':'')+'</div>'}
+function statsTemas(es){var t={};es.forEach(function(e){if(e.cuestionario.tipo!=="evaluacion")return;var fe=filas([e]);e.cuestionario.preguntas.forEach(function(p){if(!p.correctas)return;var s=statsPregunta(p,fe);if(!s.n)return;var k=p.tema||"Sin tema";t[k]=t[k]||{tema:k,n:0,ok:0,preg:0};t[k].n+=s.n;t[k].ok+=s.aciertos;t[k].preg++})});
+  return Object.keys(t).map(function(k){t[k].p=pct(t[k].ok,t[k].n);return t[k]}).sort(function(a,b){return a.p-b.p})}
+function tarjetaTemas(es){var ts=statsTemas(es);if(!ts.length)return"";
+  var sinTema=ts.length===1&&ts[0].tema==="Sin tema";
+  return tarjeta("Aciertos por tema","De menor a mayor: arriba, lo que más conviene reforzar. El detalle por pregunta está en la pestaña Preguntas.",sinTema?vacio("Las preguntas de este envío no tienen tema. Asígnalo en el editor del cuestionario para ver aquí qué formación hace falta."):
+    listaBar(ts.map(function(t){return{t:t.tema,v:t.p,n:t.p+" %",color:t.p>=70?"var(--ok)":t.p>=50?"var(--aviso)":"var(--error)"}}),{max:100}))}
+function errorComun(p,s){if(!p.correctas||!s.n)return null;var k=-1;p.opciones.forEach(function(o,i){if(p.correctas.indexOf(i)<0&&s.cuenta[i]>0&&(k<0||s.cuenta[i]>s.cuenta[k]))k=i});return k<0?null:{t:p.opciones[k],n:s.cuenta[k],p:pct(s.cuenta[k],s.n)}}
+function dias(a,b){return Math.floor((new Date(b.slice(0,10)+"T12:00:00")-new Date(a.slice(0,10)+"T12:00:00"))/864e5)}
+function tiempos(fs){var t=[["El mismo día",0],["En 1 o 2 días",0],["Entre 3 y 7 días",0],["Más de una semana después",0]],tras=0,resp=0,sin=0;
+  fs.forEach(function(f){var d=f.d;if(!d.enviado)return;if(!d.respondido){sin++;return}resp++;var n=dias(d.enviado,d.respondido);t[n<=0?0:n<=2?1:n<=7?2:3][1]++;if(d.ultimo_recordatorio&&d.respondido>d.ultimo_recordatorio)tras++});
+  return{tramos:t,tras:tras,resp:resp,sin:sin}}
+function tarjetaTiempos(fs){var T=tiempos(fs);if(!T.resp)return"";var col=["var(--ok)","var(--verde)","var(--aviso)","var(--error)"];
+  return tarjeta("Cuánto tardan en responder","Días entre el correo y la respuesta.",listaBar(T.tramos.map(function(x,i){return{t:x[0],v:x[1],n:x[1]+" · "+pct(x[1],T.resp)+" %",color:col[i]}}).concat([{t:"Sin responder",v:T.sin,n:String(T.sin),color:"var(--tenue)"}]))+
+    '<div class="pie-tabla">'+(T.tras?T.tras+" de las "+T.resp+" respuestas ("+pct(T.tras,T.resp)+" %) llegaron después de un recordatorio.":"Ninguna respuesta ha llegado después de un recordatorio.")+'</div>')}
+function matriz(es,valor,clase,texto){
+  var deps=unicos(filas(es).map(function(f){return f.d.departamento||"Sin indicar"}));if(!deps.length||!es.length)return vacio("No hay datos con estos filtros.");
+  var h='<div class="tabla"><table class="matriz"><thead><tr><th>Departamento</th>'+es.map(function(e){return '<th title="'+esc(e.titulo)+'">'+esc(e.titulo.length>44?e.titulo.slice(0,42)+"…":e.titulo)+'</th>'}).join("")+'</tr></thead><tbody>';
+  deps.forEach(function(dep){h+='<tr><td>'+esc(dep)+'</td>'+es.map(function(e){var g=resumen(filas([e]).filter(function(f){return(f.d.departamento||"Sin indicar")===dep})),v=valor(g);
+    return '<td>'+(v==null?'<span class="cel nada" title="'+(g.total?(g.notas.length&&pocas(g)?"Menos de "+D.min_grupo+" respuestas":"Sin respuestas"):"No se le envió")+'">'+(g.total?(g.notas.length&&pocas(g)&&clase==="nota"?"oculta":"–"):"·")+'</span>':'<span class="cel '+texto(v)[1]+'">'+texto(v)[0]+'</span>')+'</td>'}).join("")+'</tr>'});
+  return h+'</tbody></table></div>'}
+function mapa(gs){
+  gs=gs.filter(function(g){return g.media!=null&&!pocas(g)});if(!gs.length)return vacio("Hacen falta al menos "+D.min_grupo+" evaluaciones respondidas por departamento para situarlo en el mapa.");
+  var W=640,H=330,iz=44,ab=34,ar=14,de=16,x=function(v){return iz+(W-iz-de)*v/100},y=function(v){return ar+(H-ab-ar)*(1-v/100)},h='<div class="grafico mapa"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Participación frente a nota media por departamento">';
+  [0,25,50,75,100].forEach(function(v){h+='<line x1="'+x(v)+'" x2="'+x(v)+'" y1="'+y(0)+'" y2="'+y(100)+'"/><line x1="'+x(0)+'" x2="'+x(100)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+x(v)+'" y="'+(H-14)+'" text-anchor="middle">'+v+' %</text><text x="'+(iz-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v+'</text>'});
+  h+='<line class="eje" x1="'+x(70)+'" x2="'+x(70)+'" y1="'+y(0)+'" y2="'+y(100)+'"/><line class="eje" x1="'+x(0)+'" x2="'+x(100)+'" y1="'+y(D.aprobado)+'" y2="'+y(D.aprobado)+'"/>';
+  h+='<text class="zona" x="'+(x(100)-4)+'" y="'+(y(100)+12)+'" text-anchor="end">Responden y saben</text><text class="zona" x="'+(x(0)+4)+'" y="'+(y(100)+12)+'">Saben, pero responden pocos</text><text class="zona" x="'+(x(100)-4)+'" y="'+(y(0)-6)+'" text-anchor="end">Responden y fallan</text><text class="zona" x="'+(x(0)+4)+'" y="'+(y(0)-6)+'">Ni responden ni aciertan</text>';
+  gs.forEach(function(g){var izq=g.part>80;h+='<circle cx="'+x(g.part)+'" cy="'+y(g.media)+'" r="6"><title>'+esc(g.nombre)+': participación '+g.part+' %, nota media '+n1(g.media)+'</title></circle><text class="et" x="'+(x(g.part)+(izq?-10:10))+'" y="'+(y(g.media)+4)+'"'+(izq?' text-anchor="end"':'')+'>'+esc(g.nombre)+'</text>'});
+  return h+'</svg></div><div class="pie-tabla">Horizontal: participación. Vertical: nota media. Las líneas discontinuas marcan el 70 % de participación y la nota de aprobado ('+D.aprobado+').</div>'}
+function vComparativa(){
+  var es=ordenEnvios(enviosVistos());if(!es.length)return vacio("Todavía no hay envíos.");
+  var ev=es.filter(function(e){return e.cuestionario.tipo==="evaluacion"}),prevP=null,prevN=null;
+  var cols=[
+    {t:"Envío",v:function(r){return r.e.titulo},h:function(r){return '<b>'+esc(r.e.titulo)+'</b>'}},
+    {t:"Fecha",v:function(r){return r.e.creado},h:function(r){return fDia(r.e.creado)},c:function(r){return fDia(r.e.creado)}},
+    {t:"Destinatarios",num:1,v:function(r){return r.R.total}},
+    {t:"Participación",num:1,v:function(r){return r.part},h:function(r){return mini(r.part)}},
+    {t:"Variación",num:1,v:function(r){return r.dP},h:function(r){return r.dP==null?'<span class="suave">–</span>':delta(r.dP," pts")}},
+    {t:"Nota media",num:1,v:function(r){return r.R.media==null?null:Math.round(r.R.media*10)/10},h:function(r){return r.R.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(r.R.media,r.e.cuestionario.aprobado))+'">'+n1(r.R.media)+'</b>'}},
+    {t:"Variación de nota",num:1,v:function(r){return r.dN},h:function(r){return r.dN==null?'<span class="suave">–</span>':delta(r.dN)}},
+    {t:"Aprobados",num:1,v:function(r){return r.R.notas.length?pct(r.R.aprobados,r.R.notas.length):null},h:function(r){return r.R.notas.length?pct(r.R.aprobados,r.R.notas.length)+" %":'<span class="suave">–</span>'}}];
+  var rs=es.map(function(e){var R=resumen(filas([e])),r={e:e,R:R,part:pct(R.respondidos,R.total),dP:null,dN:null};if(prevP!=null)r.dP=r.part-prevP;prevP=r.part;if(R.media!=null){if(prevN!=null)r.dN=R.media-prevN;prevN=R.media}return r});
+  var h=tarjeta("Evolución por envío","En orden de fecha. La variación compara cada envío con el anterior; la de nota, con la evaluación anterior.",tabla("evol",cols,rs),btnCsv("evol","evolucion-por-envio"));
+  h+=tarjeta("Nota media por departamento y envío","Para ver en qué nivel se atasca cada departamento. Verde: aprobado; ámbar: hasta 20 puntos por debajo; rojo: más abajo.",ev.length?matriz(ev,function(g){return g.media==null||pocas(g)?null:g.media},"nota",function(v){return[n1(v),tonoNota(v,D.aprobado)]}):vacio("No hay evaluaciones entre los envíos filtrados."));
+  h+=tarjeta("Participación por departamento y envío","Porcentaje de destinatarios que ha respondido.",matriz(es,function(g){return g.total?pct(g.respondidos,g.total):null},"part",function(v){return[v+" %",v>=70?"ok":v>=40?"aviso":"mal"]}));
+  h+=tarjeta("Participación frente a nota","Cada punto es un departamento, con todos los envíos filtrados juntos.",mapa(grupos(filas(es),"departamento")));
+  return h;
+}
+function abrirInforme(){
+  var es=ordenEnvios(enviosVistos()),fs=filas(),R=resumen(fs),ts=statsTemas(es),deps=grupos(fs,"departamento").sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es")});
+  var fallos=[];es.forEach(function(e){if(e.cuestionario.tipo!=="evaluacion")return;var fe=filas([e]);e.cuestionario.preguntas.forEach(function(p){if(!p.correctas)return;var s=statsPregunta(p,fe);if(s.n)fallos.push({p:p,s:s,f:100-pct(s.aciertos,s.n),ec:errorComun(p,s)})})});fallos.sort(function(a,b){return b.f-a.f});
+  var alcance=es.length===1?es[0].titulo:"Todos los envíos ("+es.length+")",filtro=[F.empresa,F.dep].filter(Boolean).join(" · ");
+  var caja=function(r,v,n){return '<div class="k"><div class="r">'+r+'</div><div class="v">'+v+'</div><div class="n">'+n+'</div></div>'},t=function(cab,filasT){return '<table><thead><tr>'+cab.map(function(c,i){return '<th'+(i?' class="n"':'')+'>'+c+'</th>'}).join("")+'</tr></thead><tbody>'+filasT.map(function(f){return '<tr>'+f.map(function(c,i){return '<td'+(i?' class="n"':'')+'>'+c+'</td>'}).join("")+'</tr>'}).join("")+'</tbody></table>'};
+  var prevP=null,prevN=null,evol=es.map(function(e){var r=resumen(filas([e])),part=pct(r.respondidos,r.total),dp=prevP==null?"":(part-prevP>0?"+":"")+(part-prevP)+" pts",dn="";prevP=part;if(r.media!=null){if(prevN!=null){var x=Math.round((r.media-prevN)*10)/10;dn=(x>0?"+":"")+String(x).replace(".",",")}prevN=r.media}return[esc(e.titulo),fDia(e.creado),r.total,part+" %",dp||"–",r.media==null?"–":n1(r.media),dn||"–"]});
+  var h='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Resumen para Dirección · Cuestionarios de ciberseguridad</title><style>'+
+    'body{font-family:Segoe UI,Arial,sans-serif;color:#172033;margin:0;background:#EEF1F6}.hoja{max-width:820px;margin:20px auto;background:#fff;padding:34px 40px;border:1px solid #D5DBE6}'+
+    'header{display:flex;gap:18px;align-items:center;border-bottom:3px solid #C49A2A;padding-bottom:14px;margin-bottom:6px}header img{height:52px}h1{font-size:21px;margin:0}h2{font-size:15px;margin:22px 0 8px;color:#1E2A44}'+
+    '.sub{font-size:13px;color:#4D5B76;margin-top:3px}.ks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}.k{border:1px solid #D5DBE6;border-top:3px solid #C49A2A;padding:10px 12px}.k .r{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:#4D5B76}.k .v{font-size:24px;font-weight:700;margin-top:4px}.k .n{font-size:11.5px;color:#4D5B76;margin-top:3px}'+
+    'table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#4D5B76;border-bottom:1px solid #1E2A44;padding:6px 8px}td{padding:6px 8px;border-bottom:1px solid #E4E8F0;vertical-align:top}.n{text-align:right;white-space:nowrap}.flojo td{background:#FBECEA}'+
+    'p{font-size:12.5px;color:#4D5B76;margin:6px 0}.pie{margin-top:24px;font-size:11px;color:#7A869C;border-top:1px solid #E4E8F0;padding-top:10px}.barra{margin:0 auto 0;max-width:820px;text-align:right;padding:12px 0 0}.barra button{font:inherit;font-weight:600;background:#C49A2A;border:0;border-radius:4px;padding:9px 18px;cursor:pointer}'+
+    '@media print{body{background:#fff}.hoja{border:0;margin:0;padding:0;max-width:none}.barra{display:none}h2{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}}</style></head><body>'+
+    '<div class="barra"><button onclick="window.print()">Imprimir o guardar como PDF</button></div><div class="hoja"><header><img src="'+location.origin+'/logo-claro.png" alt=""><div><h1>Cuestionarios de ciberseguridad</h1><div class="sub">Resumen para Dirección · '+esc(alcance)+(filtro?" · "+esc(filtro):"")+' · '+fDia(D.generado)+'</div></div></header>';
+  h+='<div class="ks">'+caja("Destinatarios",R.total,es.length+" envío"+(es.length===1?"":"s"))+caja("Participación",pct(R.respondidos,R.total)+" %",R.respondidos+" respuestas")+caja("Nota media",R.media==null?"–":n1(R.media),"sobre 100")+caja("Aprobados",R.notas.length?pct(R.aprobados,R.notas.length)+" %":"–",R.notas.length?R.aprobados+" de "+R.notas.length:"sin evaluaciones")+'</div>';
+  h+='<h2>Del envío a la respuesta</h2>'+t(["Paso","Personas","Proporción"],pasosEmbudo(fs).map(function(x){return[x.t,x.v,x.p]}));
+  if(ts.length&&!(ts.length===1&&ts[0].tema==="Sin tema"))h+='<h2>Aciertos por tema</h2><p>De menor a mayor. Los tres primeros son donde más conviene reforzar la formación.</p><table><thead><tr><th>Tema</th><th class="n">Preguntas</th><th class="n">Aciertos</th></tr></thead><tbody>'+ts.map(function(x,i){return '<tr'+(i<3&&x.p<70?' class="flojo"':'')+'><td>'+esc(x.tema)+'</td><td class="n">'+x.preg+'</td><td class="n">'+x.p+' %</td></tr>'}).join("")+'</tbody></table>';
+  h+='<h2>Por departamento</h2>'+t(["Departamento","Destinatarios","Participación","Nota media"],deps.map(function(g){return[esc(g.nombre),g.total,g.part+" %",g.media==null?"–":pocas(g)?"oculta":n1(g.media)]}))+'<p>La nota se oculta en los grupos con menos de '+D.min_grupo+' respuestas.</p>';
+  if(fallos.length)h+='<h2>Preguntas con más fallos</h2>'+t(["Pregunta","Fallan","Error más común"],fallos.slice(0,5).map(function(x){return[esc(x.p.texto),x.f+" %",x.ec?"«"+esc(x.ec.t)+"» ("+x.ec.p+" %)":"–"]})).replace(/class="n"/g,'style="text-align:left"');
+  if(es.length>1)h+='<h2>Evolución por envío</h2>'+t(["Envío","Fecha","Destinatarios","Participación","Variación","Nota media","Variación"],evol);
+  h+='<div class="pie">Informe sin datos nominales. '+esc(D.organizacion||"")+' · Seguridad de la Información · Generado el '+fFecha(D.generado)+'</div></div></body></html>';
+  var w=window.open("","_blank");if(!w){aviso("El navegador ha bloqueado la ventana del informe. Permite las ventanas emergentes para esta página.",true);return}w.document.write(h);w.document.close();
 }
 
 /* ---------------------------------------------------------------- tablas */
@@ -431,16 +529,20 @@ function grupos(fs,campo){
 function vResumen(){
   var fs=filas(),R=resumen(fs),es=enviosVistos();
   if(!D.envios.length)return vacio(D.admin?"Todavía no hay ningún envío. Ve a <b>Administración</b>: sube la lista de destinatarios, crea o carga un cuestionario y haz el primer envío.":"Todavía no hay ningún envío.");
-  var ap=es.length===1?es[0].cuestionario.aprobado:D.aprobado,pend=R.enviados-R.respondidos;
-  var h='<div class="kpis">'+
+  var ap=es.length===1?es[0].cuestionario.aprobado:D.aprobado,pend=R.enviados-R.respondidos,dPart="",dNota="";
+  if(es.length===1){var pa=anterior(es[0],false),pn=anterior(es[0],true);
+    if(pa){var ra=resumen(filas([pa]));if(ra.total)dPart='<div class="comp">'+delta(pct(R.respondidos,R.total)-pct(ra.respondidos,ra.total)," pts")+' frente a «'+esc(pa.titulo)+'»</div>'}
+    if(pn&&R.media!=null){var rn=resumen(filas([pn]));if(rn.media!=null)dNota='<div class="comp">'+delta(R.media-rn.media)+' frente a «'+esc(pn.titulo)+'»</div>'}}
+  var h='<div class="botonera" style="justify-content:flex-end"><button class="btn" type="button" data-accion="informe">Resumen para Dirección (imprimir o PDF)</button></div><div class="kpis">'+
     kpi("Envíos",es.length,es.length===1?esc(es[0].titulo):"cuestionarios enviados","oro")+
     kpi("Destinatarios",R.total,R.enviados+" correos entregados"+(R.cola?" · "+R.cola+" en cola":""))+
-    kpi("Han respondido",R.respondidos,pct(R.respondidos,R.total)+" % de participación",pct(R.respondidos,R.total)>=70?"ok":pct(R.respondidos,R.total)>=40?"aviso":"mal")+
+    kpi("Han respondido",R.respondidos,pct(R.respondidos,R.total)+" % de participación"+dPart,pct(R.respondidos,R.total)>=70?"ok":pct(R.respondidos,R.total)>=40?"aviso":"mal")+
     kpi("Sin responder",Math.max(0,pend),R.abiertos+" abrieron el enlace sin terminar")+
-    (R.notas.length?kpi("Nota media",n1(R.media),"sobre 100, en evaluaciones",tonoNota(R.media,ap))+kpi("Aprobados",pct(R.aprobados,R.notas.length)+" %",R.aprobados+" de "+R.notas.length+" evaluaciones",pct(R.aprobados,R.notas.length)>=70?"ok":"aviso"):"")+
+    (R.notas.length?kpi("Nota media",n1(R.media),"sobre 100, en evaluaciones"+dNota,tonoNota(R.media,ap))+kpi("Aprobados",pct(R.aprobados,R.notas.length)+" %",R.aprobados+" de "+R.notas.length+" evaluaciones",pct(R.aprobados,R.notas.length)>=70?"ok":"aviso"):"")+
     (R.errores?kpi("Errores de envío",R.errores,"correos que no salieron","mal"):"")+'</div>';
   var porEnvio=es.map(function(e){var r=resumen(filas([e]));return{t:e.titulo,v:pct(r.respondidos,r.total),n:r.respondidos+" / "+r.total}});
   var deps=grupos(fs,"departamento").sort(function(a,b){return b.part-a.part});
+  h+='<div class="fila dos">'+tarjeta("Del envío a la respuesta","Cuántas personas llegan a cada paso, sobre el total de destinatarios.",embudo(fs))+(tarjetaTemas(es)||tarjetaTiempos(fs))+'</div>';
   h+='<div class="fila dos">'+tarjeta("Respuestas por día","Cuándo ha ido contestando la gente.",columnas(porDia(fs)))+
     tarjeta("Participación por departamento","Porcentaje de destinatarios que ha respondido.",listaBar(deps.map(function(g){return{t:g.nombre,v:g.part,n:g.part+" %",color:g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)"}}),{max:100}))+'</div>';
   var fallos=[];es.forEach(function(e){if(e.cuestionario.tipo!=="evaluacion")return;var fe=filas([e]);e.cuestionario.preguntas.forEach(function(p,i){if(!p.correctas)return;var s=statsPregunta(p,fe);if(s.n)fallos.push({t:p.texto,e:e.titulo,v:100-pct(s.aciertos,s.n),n:s.n,i:i+1})})});
@@ -448,6 +550,7 @@ function vResumen(){
   var tramos=[["90 a 100",90,101,"var(--ok)"],["70 a 89",70,90,"var(--verde)"],["50 a 69",50,70,"var(--aviso)"],["Menos de 50",0,50,"var(--error)"]].map(function(t){var n=R.notas.filter(function(v){return v>=t[1]&&v<t[2]}).length;return{t:t[0],v:n,n:n+" · "+pct(n,R.notas.length)+" %",color:t[3]}});
   h+='<div class="fila dos">'+tarjeta("Participación por envío","Respondidos sobre destinatarios.",listaBar(porEnvio,{max:100}))+
     (R.notas.length?tarjeta("Distribución de notas","Personas en cada tramo de nota.",listaBar(tramos)):"")+'</div>';
+  if(tarjetaTemas(es))h+=tarjetaTiempos(fs);
   if(fallos.length)h+=tarjeta("Preguntas con más fallos","Dónde conviene reforzar la formación. El detalle está en la pestaña Preguntas.",listaBar(fallos.slice(0,6).map(function(f){return{t:f.t,v:f.v,n:f.v+" % falla",color:f.v>=50?"var(--error)":f.v>=30?"var(--aviso)":"var(--ok)"}}),{max:100}));
   return h;
 }
@@ -499,9 +602,11 @@ function vPreguntas(){
   if(!R.respondidos)return h+vacio("Nadie ha respondido todavía a «"+esc(e.titulo)+"» con estos filtros.");
   var st=c.preguntas.map(function(p){return statsPregunta(p,fs)});
   if(ev){
-    var cols=[{t:"N.º",num:1,v:function(r){return r.i}},{t:"Pregunta",v:function(r){return r.p.texto},cls:"largo"},{t:"Respuestas",num:1,v:function(r){return r.s.n}},{t:"Aciertan",num:1,v:function(r){return pct(r.s.aciertos,r.s.n)},h:function(r){var a=pct(r.s.aciertos,r.s.n);return mini(a,a>=70?"var(--ok)":a>=50?"var(--aviso)":"var(--error)")}},{t:"Fallan",num:1,v:function(r){return r.s.n-r.s.aciertos}}];
+    var cols=[{t:"N.º",num:1,v:function(r){return r.i}},{t:"Pregunta",v:function(r){return r.p.texto},cls:"largo"},{t:"Tema",v:function(r){return r.p.tema||null}},{t:"Respuestas",num:1,v:function(r){return r.s.n}},{t:"Aciertan",num:1,v:function(r){return pct(r.s.aciertos,r.s.n)},h:function(r){var a=pct(r.s.aciertos,r.s.n);return mini(a,a>=70?"var(--ok)":a>=50?"var(--aviso)":"var(--error)")}},{t:"Fallan",num:1,v:function(r){return r.s.n-r.s.aciertos}},
+      {t:"Error más común",cls:"largo",v:function(r){var x=errorComun(r.p,r.s);return x?x.t:null},h:function(r){var x=errorComun(r.p,r.s);return x?esc(x.t)+' <b style="color:var(--error)">'+x.p+' %</b>':''},c:function(r){var x=errorComun(r.p,r.s);return x?x.t+" ("+x.p+" %)":""}}];
     var punt=c.preguntas.map(function(p,i){return{p:p,s:st[i],i:i+1}}).filter(function(r){return r.p.correctas});
-    h+=tarjeta("Aciertos por pregunta",R.respondidos+" personas han respondido. Ordena por «Aciertan» para ver las más difíciles.",tabla("preguntas",cols,punt,{orden:{i:3,d:1}}),btnCsv("preguntas","aciertos-por-pregunta"));
+    h+=tarjeta("Aciertos por pregunta",R.respondidos+" personas han respondido. Ordena por «Aciertan» para ver las más difíciles.",tabla("preguntas",cols,punt,{orden:{i:4,d:1}}),btnCsv("preguntas","aciertos-por-pregunta"));
+    h+=tarjetaTemas([e]);
   }
   h+='<div class="fila dos">';
   c.preguntas.forEach(function(p,i){
@@ -510,7 +615,8 @@ function vPreguntas(){
     else if(p.tipo==="escala"){ayuda=s.n+" respuestas · media "+n1(s.n?s.suma/s.n:null)+" sobre 5 (1 = "+esc(p.min)+", 5 = "+esc(p.max)+")";cuerpo=listaBar(s.escala.map(function(v,k){return{t:String(k+1),v:v,n:v+" · "+pct(v,s.n)+" %"}}))}
     else{ayuda=s.n+" respuestas"+(p.correctas?" · acierta el "+pct(s.aciertos,s.n)+" %":"")+(p.tipo==="multiple"?" · se podían marcar varias":"");
       cuerpo=listaBar(p.opciones.map(function(o,k){var ok=p.correctas&&p.correctas.indexOf(k)>=0;return{t:(ok?"✓ ":"")+o,v:s.cuenta[k],n:s.cuenta[k]+" · "+pct(s.cuenta[k],s.n)+" %",color:p.correctas?(ok?"var(--ok)":"var(--error)"):COLORES[k%COLORES.length]}}),{max:s.n||1})}
-    h+='<div class="tarjeta preg"><div class="cab"><div><h2>'+(i+1)+'. '+esc(p.texto)+'</h2><p class="ayuda">'+ayuda+'</p></div></div>'+cuerpo+'</div>';
+    var ec=errorComun(p,s);
+    h+='<div class="tarjeta preg"><div class="cab"><div><h2>'+(i+1)+'. '+esc(p.texto)+'</h2><p class="ayuda">'+(p.tema?esc(p.tema)+" · ":"")+ayuda+'</p></div></div>'+cuerpo+(ec?'<div class="error-comun"><b>Error más común:</b> «'+esc(ec.t)+'», '+ec.n+' persona'+(ec.n===1?"":"s")+' ('+ec.p+' %).</div>':'')+'</div>';
   });
   return h+'</div>';
 }
@@ -523,24 +629,27 @@ function vDepartamentos(){
     {t:"Respondidos",num:1,v:function(g){return g.respondidos}},
     {t:"Participación",num:1,v:function(g){return g.part},h:function(g){return mini(g.part,g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)")}},
     {t:"Sin abrir",num:1,v:function(g){return g.enviados-g.respondidos-g.abiertos}},
-    {t:"Nota media",num:1,v:function(g){return g.media==null?null:Math.round(g.media*10)/10},h:function(g){return g.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(g.media,D.aprobado))+'">'+n1(g.media)+'</b>'}},
-    {t:"Aprobados",num:1,v:function(g){return g.notas.length?pct(g.aprobados,g.notas.length):null},h:function(g){return g.notas.length?pct(g.aprobados,g.notas.length)+" %":'<span class="suave">–</span>'}}
+    {t:"Nota media",num:1,v:function(g){return g.media==null||pocas(g)?null:Math.round(g.media*10)/10},h:notaGrupo,c:function(g){return g.media==null?"":pocas(g)?"oculta":Math.round(g.media*10)/10}},
+    {t:"Aprobados",num:1,v:function(g){return g.notas.length&&!pocas(g)?pct(g.aprobados,g.notas.length):null},h:function(g){return !g.notas.length?'<span class="suave">–</span>':pocas(g)?'<span class="suave">oculta</span>':pct(g.aprobados,g.notas.length)+" %"}}
   ]}
-  var deps=grupos(fs,"departamento"),emps=grupos(fs,"empresa"),conNota=deps.filter(function(g){return g.media!=null}).sort(function(a,b){return a.media-b.media});
+  var deps=grupos(fs,"departamento"),emps=grupos(fs,"empresa"),conNota=deps.filter(function(g){return g.media!=null&&!pocas(g)}).sort(function(a,b){return a.media-b.media});
   var h='';
   if(conNota.length)h+='<div class="fila dos">'+tarjeta("Nota media por departamento","De menor a mayor, en evaluaciones.",listaBar(conNota.map(function(g){return{t:g.nombre,v:g.media,n:n1(g.media),color:colorTono(tonoNota(g.media,D.aprobado))}}),{max:100}))+
     tarjeta("Participación por departamento","Porcentaje que ha respondido.",listaBar(deps.slice().sort(function(a,b){return a.part-b.part}).map(function(g){return{t:g.nombre,v:g.part,n:g.respondidos+" / "+g.total,color:g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)"}}),{max:100}))+'</div>';
-  h+=tarjeta("Departamentos","Participación y resultados por departamento.",tabla("deps",cols("Departamento"),deps,{orden:{i:3,d:1}}),btnCsv("deps","departamentos"));
+  h+=tarjeta("Departamentos","Participación y resultados por departamento. La nota se oculta en los grupos con menos de "+D.min_grupo+" respuestas.",tabla("deps",cols("Departamento"),deps,{orden:{i:3,d:1}}),btnCsv("deps","departamentos"));
   if(emps.length>1||(emps.length===1&&emps[0].nombre!=="Sin indicar"))h+=tarjeta("Empresas","Participación y resultados por empresa.",tabla("emps",cols("Empresa"),emps,{orden:{i:3,d:1}}),btnCsv("emps","empresas"));
   return h;
 }
 
 function personasAgrupadas(){
   var g={};filas().forEach(function(f){var p=g[f.d.email]=g[f.d.email]||{email:f.d.email,nombre:f.d.nombre,departamento:f.d.departamento,empresa:f.d.empresa,fs:[]};p.fs.push(f)});
-  return Object.keys(g).map(function(k){var p=g[k],r=resumen(p.fs);p.total=r.total;p.respondidos=r.respondidos;p.media=r.media;p.part=pct(r.respondidos,r.total);p.ultimo=p.fs.map(function(f){return f.d.respondido||""}).sort().pop()||null;return p});
+  return Object.keys(g).map(function(k){var p=g[k],r=resumen(p.fs);p.total=r.total;p.respondidos=r.respondidos;p.media=r.media;p.part=pct(r.respondidos,r.total);p.ultimo=p.fs.map(function(f){return f.d.respondido||""}).sort().pop()||null;
+    p.sinResp=p.fs.filter(function(f){return f.d.enviado&&!f.d.respondido}).length;p.susp=p.fs.filter(function(f){return f.d.respondido&&f.d.nota!=null&&f.d.nota<f.e.cuestionario.aprobado}).length;
+    p.motivo=[p.sinResp>=2?p.sinResp+" sin responder":"",p.susp?p.susp+" por debajo del aprobado":""].filter(Boolean).join(" · ");return p});
 }
 function vPersonas(){
-  var ps=personasAgrupadas().filter(function(p){return coincide("personas",[p.nombre,p.email,p.departamento,p.empresa])});
+  var todas=personasAgrupadas(),nRef=todas.filter(function(p){return p.motivo}).length;
+  var ps=todas.filter(function(p){return(!PREF||p.motivo)&&coincide("personas",[p.nombre,p.email,p.departamento,p.empresa])});
   var cols=[
     {t:"Persona",v:function(p){return p.nombre},h:function(p){return esc(p.nombre)+'<span class="correo">'+esc(p.email)+'</span>'}},
     {t:"Correo",c:function(p){return p.email}},
@@ -550,10 +659,12 @@ function vPersonas(){
     {t:"Respondidos",num:1,v:function(p){return p.respondidos}},
     {t:"Participación",num:1,v:function(p){return p.part},h:function(p){return mini(p.part)}},
     {t:"Nota media",num:1,v:function(p){return p.media==null?null:Math.round(p.media*10)/10},h:function(p){return p.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(p.media,D.aprobado))+'">'+n1(p.media)+'</b>'}},
-    {t:"Última respuesta",v:function(p){return p.ultimo},h:function(p){return fFecha(p.ultimo)},c:function(p){return fFecha(p.ultimo)}}
+    {t:"Última respuesta",v:function(p){return p.ultimo},h:function(p){return fFecha(p.ultimo)},c:function(p){return fFecha(p.ultimo)}},
+    {t:"A reforzar",v:function(p){return p.motivo||null},h:function(p){return p.motivo?'<span class="eti aviso">'+esc(p.motivo)+'</span>':''}}
   ];
   var h=tabla("personas",cols.filter(function(c){return c.h||c.v}),ps,{clic:"persona",orden:{i:0,d:1}});TABLAS.personas.cols=cols;
-  return tarjeta("Personas","Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas","personas"));
+  var sub='<div class="subpestanas"><button type="button" data-accion="pref" data-v="" aria-selected="'+(PREF==="")+'">Todas<span>'+todas.length+'</span></button><button type="button" data-accion="pref" data-v="1" aria-selected="'+(PREF==="1")+'">A reforzar<span>'+nRef+'</span></button></div>';
+  return sub+tarjeta(PREF?"Lista de refuerzo":"Personas",PREF?"Personas con dos o más cuestionarios enviados sin responder, o con alguna evaluación por debajo del aprobado. Pulsa una fila para ver su historial.":"Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas",PREF?"lista-de-refuerzo":"personas"));
 }
 
 /* ----------------------------------------------------------------- fichas */
@@ -592,6 +703,7 @@ function fichaEnvio(e){
     kpi("Enviados",R.enviados+" / "+R.total,(R.cola?R.cola+" en cola · ":"")+(R.errores?R.errores+" con error":"sin errores"),R.errores?"mal":"")+
     kpi("Respondidos",R.respondidos,pct(R.respondidos,R.total)+" % de participación")+
     (R.notas.length?kpi("Nota media",n1(R.media),pct(R.aprobados,R.notas.length)+" % aprueba (≥ "+e.cuestionario.aprobado+")",tonoNota(R.media,e.cuestionario.aprobado)):"")+'</div>';
+  h+='<div class="tarjeta" style="margin-top:14px"><h2>Del envío a la respuesta</h2><p class="ayuda">Cuántas personas llegan a cada paso.</p>'+embudo(fs)+'</div>';
   h+='<div class="tarjeta" style="margin-top:14px"><h2>Correo enviado</h2><p class="ayuda">Creado el '+fFecha(e.creado)+' · Los enlaces apuntan a '+esc(e.url_base)+'</p><div style="font-size:14px"><b>Asunto:</b> '+esc(e.asunto)+'</div>'+(e.mensaje?'<div style="font-size:14px;color:var(--suave);white-space:pre-line;margin-top:8px">'+esc(e.mensaje)+'</div>':'')+'</div>';
   h+='<div class="botonera" style="margin-top:14px"><button class="btn principal" type="button" data-accion="ver-respuestas" data-envio="'+e.id+'">Ver quién ha respondido</button><button class="btn" type="button" data-accion="ver-preguntas" data-envio="'+e.id+'">Ver estadísticas por pregunta</button></div>';
   if(D.admin){
@@ -726,13 +838,16 @@ function pintarEditor(){
       if(ev)h+='<div class="ed-nota">Marca a la izquierda la'+(p.tipo==="multiple"?"s":"")+' respuesta'+(p.tipo==="multiple"?"s":"")+' correcta'+(p.tipo==="multiple"?"s":"")+'.</div>';
       (p.opciones||[]).forEach(function(o,j){h+='<div class="ed-op">'+(ev?'<input type="'+(p.tipo==="unica"?"radio":"checkbox")+'" name="ed-c-'+i+'" data-edc="1" data-i="'+i+'" data-j="'+j+'"'+((p.correctas||[]).indexOf(j)>=0?" checked":"")+' aria-label="Opción '+(j+1)+' correcta">':'')+'<input type="text" data-edo="1" data-i="'+i+'" data-j="'+j+'" maxlength="300" value="'+esc(o)+'" placeholder="Opción '+(j+1)+'"><button class="btn" type="button" data-accion="ed-op-quitar" data-i="'+i+'" data-j="'+j+'"'+(p.opciones.length>2?"":" disabled")+' aria-label="Quitar opción">✕</button></div>'});
       h+='<div><button class="btn" type="button" data-accion="ed-op-mas" data-i="'+i+'"'+(p.opciones.length<12?"":" disabled")+'>Añadir opción</button></div>';
-      if(ev)h+='<label class="campo">Explicación (se muestra al terminar)<textarea data-edp="explicacion" data-i="'+i+'" maxlength="800" style="min-height:60px">'+esc(p.explicacion||"")+'</textarea></label>';
+      if(ev)h+='<label class="campo">Explicación (se muestra al terminar)<textarea data-edp="explicacion" data-i="'+i+'" maxlength="800" style="min-height:60px">'+esc(p.explicacion||"")+'</textarea></label>'+
+        '<label class="campo">Tema (para la estadística de aciertos por tema)<input type="text" data-edp="tema" data-i="'+i+'" list="dl-temas" maxlength="40" value="'+esc(p.tema||"")+'" placeholder="Por ejemplo: Contraseñas y acceso"></label>';
     }else if(p.tipo==="escala"){
       h+='<div class="campos"><label class="campo">Qué significa 1<input type="text" data-edp="min" data-i="'+i+'" maxlength="60" value="'+esc(p.min||"")+'"></label><label class="campo">Qué significa 5<input type="text" data-edp="max" data-i="'+i+'" maxlength="60" value="'+esc(p.max||"")+'"></label></div>'+(ev?'<div class="ed-nota">Las preguntas de escala no puntúan.</div>':'');
     }else h+='<div class="ed-nota">La persona escribe lo que quiera; es opcional'+(ev?" y no puntúa":"")+'.</div>';
     h+='</div>';
   });
   h+='<div class="botonera" style="margin-top:14px;justify-content:space-between"><button class="btn" type="button" data-accion="ed-mas"'+(c.preguntas.length<60?"":" disabled")+'>Añadir pregunta</button><div class="botonera"><span id="ed-msg" role="alert" style="color:var(--error);font-size:13.5px"></span><button class="btn" type="button" data-accion="ed-cancelar">Cancelar</button><button class="btn principal" type="button" data-accion="ed-guardar">Guardar cuestionario</button></div></div>';
+  var temas={};D.cuestionarios.concat([c]).forEach(function(x){x.preguntas.forEach(function(q){if(q.tema)temas[q.tema]=1})});
+  h+='<datalist id="dl-temas">'+Object.keys(temas).sort().map(function(x){return '<option value="'+esc(x)+'">'}).join("")+'</datalist>';
   var caja=$("dlg-editor"),arriba=caja.scrollTop;$("editor").innerHTML=h;if(!caja.open)caja.showModal();caja.scrollTop=arriba;
 }
 $("editor").addEventListener("input",function(e){
@@ -779,6 +894,8 @@ document.addEventListener("click",function(ev){
     case "fila":var t=TABLAS[d.tabla],r=t.datos[+d.n];if(t.clic==="envio")fichaEnvio(r);else if(t.clic==="respuesta")fichaRespuesta(r);else if(t.clic==="persona")fichaPersona(r);break;
     case "csv":exportar(d.tabla,d.nombre);break;
     case "fest":FEST=d.v;pintarTab();break;
+    case "pref":PREF=d.v;pintarTab();break;
+    case "informe":abrirInforme();break;
     case "sub":SUB=d.v;pintarTab();break;
     case "cerrar-ficha":$("ficha").close();break;
     case "ver-respuestas":case "ver-preguntas":$("ficha").close();F.envio=d.envio;FEST="";irA(a==="ver-respuestas"?"respuestas":"preguntas");break;
@@ -845,7 +962,7 @@ $("contenido").addEventListener("change",function(e){
 });
 
 /* ------------------------------------------------------------- pintar */
-var VISTAS={resumen:vResumen,envios:vEnvios,respuestas:vRespuestas,preguntas:vPreguntas,departamentos:vDepartamentos,personas:vPersonas,admin:vAdmin};
+var VISTAS={resumen:vResumen,envios:vEnvios,respuestas:vRespuestas,preguntas:vPreguntas,comparativa:vComparativa,departamentos:vDepartamentos,personas:vPersonas,admin:vAdmin};
 function irA(tab){TAB=tab;try{history.replaceState(null,"","#"+tab)}catch(e){}pintar()}
 function pintarTab(foco){
   [].forEach.call($("pestanas").children,function(b){b.setAttribute("aria-selected",b.dataset.tab===TAB)});
