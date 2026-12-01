@@ -1,0 +1,144 @@
+# Dashboard de cuestionarios de ciberseguridad
+
+Panel web interno para enviar cuestionarios de ciberseguridad por correo, ver quién
+ha respondido y sacar estadísticas de las respuestas. Mismo planteamiento que
+`dashboard-ia` y `dashboard-sensores`: Python con librería estándar (`proxy.py`),
+páginas HTML sin dependencias, datos en ficheros y servicio systemd.
+
+## Cómo funciona
+
+1. Subes la lista de personas en CSV y creas un cuestionario (o cargas los de ejemplo).
+2. Haces un **envío**: el servidor manda por SMTP un correo a cada persona con un
+   enlace personal, del tipo `http://servidor:8092/c/<enlace>`.
+3. La persona abre el enlace en el navegador y responde. No hay usuario ni contraseña:
+   el enlace la identifica y solo admite una respuesta.
+4. El panel muestra quién ha respondido, quién falta y las estadísticas.
+
+Dos tipos de cuestionario:
+
+- **Evaluación**: preguntas con respuesta correcta. Se calcula la nota (0 a 100) y,
+  si quieres, la persona ve al terminar sus aciertos y la explicación de cada pregunta.
+  Las opciones se muestran en orden distinto a cada persona.
+- **Encuesta**: sin respuestas correctas ni nota.
+
+Tipos de pregunta: una respuesta, varias respuestas, escala del 1 al 5 y texto libre
+(opcional, no puntúa).
+
+## Pestañas
+
+| Pestaña | Qué muestra |
+|---|---|
+| Resumen | Participación, nota media, aprobados, respuestas por día, participación por departamento y preguntas con más fallos |
+| Envíos | Cada envío con su estado y progreso; al pulsar, detalle y acciones (recordatorio, reintentar, cerrar, cambiar fecha, borrar) |
+| Quién ha respondido | Una fila por persona y envío: respondido, abierto sin responder, sin abrir o error de envío; al pulsar, sus respuestas |
+| Preguntas | Aciertos por pregunta y reparto de respuestas de cada opción; comentarios de texto libre |
+| Departamentos | Participación y nota media por departamento y por empresa |
+| Personas | Historial de cada persona en todos los envíos |
+| Administración | Nuevo envío, cuestionarios, destinatarios y correo (solo administrador) |
+
+Filtros comunes: envío, empresa y departamento. Todas las tablas se exportan a CSV
+(separado por punto y coma, se abre directamente en Excel). Tema claro u oscuro.
+
+## Instalar o actualizar en Ubuntu
+
+    sudo bash instalar.sh
+    sudo nano /etc/dashboard-cuestionarios.env       # correo y contraseña de administrador
+    sudo nano /opt/dashboard-cuestionarios/config.json   # url_base
+    sudo systemctl restart dashboard-cuestionarios
+
+El instalador crea el usuario de sistema `dashboard-cuestionarios`, copia todo a
+`/opt/dashboard-cuestionarios` y reinicia el servicio. No pisa `config.json`, el
+`.env` ni los datos.
+
+## Correo (`/etc/dashboard-cuestionarios.env`)
+
+| Variable | Para qué |
+|---|---|
+| `SMTP_SERVIDOR`, `SMTP_PUERTO` | Servidor de correo por el que salen los mensajes |
+| `SMTP_SEGURIDAD` | `auto` (STARTTLS si el servidor lo ofrece), `starttls`, `ssl` o `ninguna` |
+| `SMTP_USUARIO`, `SMTP_CLAVE` | Solo si el servidor pide autenticación |
+| `SMTP_REMITENTE`, `SMTP_NOMBRE` | Dirección y nombre que ve la plantilla |
+| `SMTP_RESPONDER_A` | Opcional: a dónde llegan las respuestas al correo |
+| `SMTP_VERIFICAR_TLS` | `0` solo si el relay interno usa un certificado que el equipo no reconoce |
+
+Con un relay interno basta con servidor, puerto 25 y remitente. Con Exchange Online lo
+habitual es un conector que acepte el correo desde la IP de este servidor; el remitente
+debe ser de un dominio propio para que pase SPF y DMARC.
+
+En la pestaña **Administración → Correo** hay un botón para mandar un correo de prueba
+y ver cómo queda en Outlook.
+
+Los correos salen de uno en uno, con la pausa de `pausa_envio_segundos` entre ellos.
+Si el servicio se reinicia a mitad de un envío, lo que faltaba queda como «Sin enviar»
+y se retoma desde la ficha del envío con **Reintentar**.
+
+## Configuración (`config.json`)
+
+- `puerto`, `escucha`: dónde escucha el servidor (por defecto `0.0.0.0:8092`).
+- `url_base`: dirección con la que la plantilla llega al servidor, por ejemplo
+  `http://srvmonitoring03:8092`. Es la que va en los enlaces de los correos. Vacía, se
+  usa la dirección desde la que el administrador crea el envío.
+- `organizacion`, `firma`, `lema`, `contacto`: textos del correo y del formulario.
+- `aprobado`: nota mínima por defecto para aprobar una evaluación (70).
+- `pausa_envio_segundos`: espera entre correos (1).
+- `nombre_servidor`: nombre que se muestra bajo el reloj. Vacío: el nombre de la máquina.
+- `empresas`: nombre de cada sociedad por dominio de correo, para quien no la traiga en el CSV.
+
+## Lista de destinatarios (CSV)
+
+    correo;nombre;departamento;empresa
+    nombre.apellido@empresa.es;Nombre Apellido;Administración;Empresa
+
+Vale separado por punto y coma, coma o tabulador, con o sin cabecera, en UTF-8 o en el
+formato que guarda Excel. Solo el correo es obligatorio. También sirve una exportación
+de usuarios de Entra ID: reconoce las columnas `userPrincipalName`/`mail`,
+`displayName`, `department` y `companyName`.
+
+Subir un CSV añade y actualiza por correo; con «Sustituir la lista actual» la reemplaza.
+
+## Quién ve qué
+
+| Configuración | Ver resultados | Crear, enviar y borrar |
+|---|---|---|
+| Solo `DASH_CLAVE_ADMIN` | Solo el administrador | Administrador |
+| `DASH_USUARIO` + `DASH_CLAVE` y `DASH_CLAVE_ADMIN` | Quien tenga usuario y contraseña | Administrador |
+| Nada | Cualquiera en la red | Nadie |
+
+El formulario (`/c/...`) no pide contraseña a nadie: se entra con el enlace personal.
+La sesión de administrador dura 8 horas.
+
+## Seguridad y privacidad
+
+- Las respuestas son nominales. Conviene avisar a la plantilla de que lo son y de
+  para qué se usan, y dar acceso al panel solo a quien deba verlo.
+- Los enlaces personales no se muestran en el panel ni se exportan. Quien tenga un
+  enlace puede responder en nombre de esa persona una sola vez.
+- El correo recuerda que nunca se pide la contraseña y con qué dirección empieza el
+  enlace legítimo. Usa en `url_base` un nombre reconocible de la red interna.
+- «Abierto» es orientativo: algunos filtros de correo visitan los enlaces antes que la
+  persona. «Respondido» es exacto.
+- El servidor habla HTTP sin cifrar. En una red que no sea de confianza, ponlo detrás
+  de nginx o Caddy con HTTPS, cambia `escucha` a `127.0.0.1` y pon la dirección
+  `https://` en `url_base`.
+- Las contraseñas viven en `/etc/dashboard-cuestionarios.env` (root, 600), nunca en
+  el repositorio. `config.json` y `data/` están en `.gitignore`.
+- El servicio corre sin privilegios y solo puede escribir en `data/`.
+
+## Datos
+
+Todo se guarda en `data/almacen.json`: cuestionarios, destinatarios y envíos con sus
+respuestas. Para hacer copia basta con copiar ese fichero. Cada envío guarda su propia
+copia del cuestionario, así que editar o borrar un cuestionario no altera los envíos
+ya hechos.
+
+## Probar en local
+
+    python3 proxy.py --demo        # datos simulados, no toca el disco ni envía correo
+    python3 proxy.py               # datos reales
+
+Abre http://localhost:8092
+
+## Rutas
+
+- `/` panel · `/api/datos` JSON · `/api/salud` sin autenticación
+- `/c/<enlace>` formulario · `/api/c/<enlace>` lectura y envío de respuestas

@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cuestionarios de ciberseguridad · SGP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --fondo:#121A2C; --panel:#1E2A44; --panel2:#18223A; --borde:#2B3A5C; --linea:rgba(43,58,92,.55);
+  --texto:#EEF2F9; --suave:#A9B8D4; --tenue:#7C8CAB;
+  --oro:#C49A2A; --oro2:#E3BC55; --sobre-oro:#121A2C;
+  --azul:#6FA8DC; --verde:#4FBFA8; --lila:#B49AE0; --rosa:#E58FB1;
+  --ok:#5CC08A; --aviso:#E8A33D; --error:#EC7063;
+  --globo:#0C1322;
+  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+html[data-tema=claro]{
+  --fondo:#F3F5F9; --panel:#FFFFFF; --panel2:#EEF1F6; --borde:#D5DBE6; --linea:#E4E8F0;
+  --texto:#172033; --suave:#4D5B76; --tenue:#7A869C;
+  --oro:#A87F14; --oro2:#8E6A0C; --sobre-oro:#FFFFFF;
+  --azul:#2F6FB3; --verde:#1F8F7A; --lila:#7453B8; --rosa:#B8457A;
+  --ok:#23875A; --aviso:#B46B00; --error:#C23B2E;
+  --globo:#FFFFFF;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:var(--sans);font-size:15px;line-height:1.45}
+.pagina{max-width:1440px;margin:0 auto;padding:22px 16px 48px;display:flex;flex-direction:column;gap:16px}
+
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--borde)}
+.marca{display:flex;flex-wrap:wrap;align-items:center;gap:14px;min-width:0}
+.logo{height:54px;width:auto;flex:none}
+.logo.claro,html[data-tema=claro] .logo.oscuro{display:none}
+html[data-tema=claro] .logo.claro{display:block}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}
+.sub{margin-top:2px;font-size:13.5px;color:var(--suave)}
+.acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#reloj-box{text-align:right;line-height:1.2;margin-left:6px}
+#clock{font-size:.85rem;color:var(--texto);font-variant-numeric:tabular-nums}
+#servidor{font-size:.72rem;color:var(--suave);margin-top:2px}
+#servidor:not(:empty)::before{content:"🖥 "}
+.chip{font-family:var(--mono);font-size:12.5px;color:var(--suave);border:1px solid var(--borde);padding:7px 11px;border-radius:4px;white-space:nowrap}
+.chip.demo{color:var(--oro2);border-color:var(--oro);font-weight:600}
+button{font:inherit;cursor:pointer}
+.btn{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--suave);background:transparent;border:1px solid var(--borde);padding:7px 11px;border-radius:4px;white-space:nowrap}
+.btn:hover{color:var(--texto);border-color:var(--tenue)}
+.btn.principal{color:var(--sobre-oro);background:var(--oro);border-color:var(--oro)}
+.btn.principal:hover{filter:brightness(1.1)}
+.btn.activo{color:var(--oro2);border-color:var(--oro)}
+.btn:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,tr:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
+
+.fuente{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border:1px solid var(--borde);border-radius:6px;padding:9px 12px;font-size:13px;color:var(--suave)}
+.fuente b{color:var(--texto);font-weight:600}
+.punto{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px;background:var(--tenue)}
+.punto.ok{background:var(--ok)} .punto.error{background:var(--error)}
+.punto.aviso{background:var(--aviso)} .punto.sin_configurar{background:var(--aviso)}
+#error{display:none;background:var(--panel2);border:1px solid var(--error);border-radius:6px;padding:12px 14px;font-size:14px}
+
+.filtros{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.grupo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grupo label{font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.7px}
+input[type=date],select,input[type=search]{font:inherit;font-size:13.5px;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:6px 9px;color-scheme:dark}
+html[data-tema=claro] input,html[data-tema=claro] select{color-scheme:light}
+input[type=search]{width:min(100%,260px)}
+input::placeholder{color:var(--tenue)}
+.nota-rango{font-size:12.5px;color:var(--suave);margin-left:auto}
+
+nav.pestanas{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:1px solid var(--borde);-webkit-overflow-scrolling:touch}
+nav.pestanas button{font-size:14px;font-weight:500;color:var(--suave);background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;white-space:nowrap}
+.pestanas::-webkit-scrollbar{display:none}
+nav.pestanas button:hover{color:var(--texto)}
+.modo{display:inline-flex;border:1px solid var(--borde);border-radius:999px;padding:3px;background:var(--panel2)}
+.modo button{font-size:13.5px;font-weight:600;color:var(--suave);background:transparent;border:0;border-radius:999px;padding:7px 18px}
+.modo button:hover{color:var(--texto)}
+.modo button[aria-selected=true]{color:var(--sobre-oro);background:var(--oro)}
+.grupo[hidden]{display:none!important}
+.subida{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.subida label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.7px}
+.subida input{font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:7px 9px;max-width:100%}
+#f-informe{font:inherit}
+#dlg-admin{width:min(420px,calc((100vw - 24px)/var(--z,1)))}
+#dlg-admin h2{margin:0 0 6px;font-size:17px}
+.adm-campo{display:flex;flex-direction:column;gap:5px;margin-top:14px;font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.7px}
+.adm-campo input{font:inherit;font-size:14px;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:8px 10px}
+.adm-botones{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.btn.admin{color:var(--ok);border-color:var(--ok)}
+.pasos{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--suave)}
+.pasos b{color:var(--texto)}.pasos code,.pie-tabla code{font-family:var(--mono);color:var(--oro2);font-size:12.5px}
+td .largo{display:inline-block;min-width:240px;max-width:460px;white-space:normal;color:var(--suave)}
+td .pt{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px}
+#contenido>.fuente{margin-bottom:14px}
+.subpestanas{display:flex;flex-wrap:wrap;gap:8px}
+.subpestanas button{font-size:13.5px;font-weight:500;color:var(--suave);background:var(--panel2);border:1px solid var(--borde);border-radius:999px;padding:7px 14px}
+.subpestanas button:hover{color:var(--texto)}
+.subpestanas button span{font-family:var(--mono);font-size:12px;margin-left:6px;opacity:.85}
+.subpestanas button[aria-selected=true]{color:var(--sobre-oro);background:var(--oro);border-color:var(--oro);font-weight:600}
+nav.pestanas button[aria-selected=true]{color:var(--oro2);border-bottom-color:var(--oro);font-weight:600}
+
+.panel{display:flex;flex-direction:column;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:16px;min-width:0}
+.kpi .rot{font-size:11.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.8px}
+.kpi .val{margin-top:7px;font-family:var(--mono);font-size:27px;font-weight:600;line-height:1.05;white-space:nowrap}
+.kpi .nota{margin-top:7px;font-size:12.5px;color:var(--suave)}
+.kpi.destacado{border-color:var(--oro)}
+.bloque{display:flex;flex-direction:column;gap:10px}
+.bloque>h3{margin:0;font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.bloque>h3 span{font-weight:400;font-size:12.5px;color:var(--suave)}
+.kpi.tono{border-top-width:3px}
+.kpi.tono.ok{border-top-color:var(--ok)} .kpi.tono.aviso{border-top-color:var(--aviso)} .kpi.tono.mal{border-top-color:var(--error)} .kpi.tono.oro{border-top-color:var(--oro)}
+.kpi .val.txt{white-space:normal;font-size:19px;line-height:1.25;overflow-wrap:anywhere;font-family:var(--sans);font-weight:700;min-height:28px}
+.kpi .desc{margin-top:7px;font-size:13px;line-height:1.35}
+.kpi .comp{margin-top:7px;font-size:12px;color:var(--suave)}
+.kpi .comp b{font-family:var(--mono);font-weight:600}
+.kpi .comp .sube{color:var(--ok)} .kpi .comp .baja{color:var(--error)}
+.kpi .medidor{height:5px;border-radius:3px;background:var(--panel2);margin-top:10px;overflow:hidden}
+.kpi .medidor i{display:block;height:100%;border-radius:3px}
+.delta{font-family:var(--mono);font-size:12px;font-weight:600}
+.delta.sube{color:var(--ok)} .delta.baja{color:var(--error)} .delta.igual{color:var(--tenue)}
+
+.fila{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(310px,1fr))}
+.fila.dos{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+h2{margin:0 0 3px;font-size:15.5px;font-weight:600}
+.ayuda{font-size:12.5px;color:var(--suave);margin:0 0 12px}
+.cab{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.cab .ayuda{margin:0}
+.cab .herr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+.barra{display:flex;height:24px;border-radius:4px;overflow:hidden;gap:2px;background:var(--panel2)}
+.barra span{display:block;min-width:3px}
+.leyenda{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.leyenda div{display:flex;align-items:center;gap:9px;font-size:13.5px}
+.leyenda i{flex:none;width:11px;height:11px;border-radius:2px}
+.leyenda .n{margin-left:auto;font-family:var(--mono);font-weight:600}
+.leyenda .p{font-family:var(--mono);color:var(--suave);width:54px;text-align:right;font-size:12.5px;white-space:nowrap}
+.leyenda .n{white-space:nowrap}
+
+.lista-bar{display:flex;flex-direction:column;gap:8px}
+.lista-bar .l{display:grid;grid-template-columns:minmax(90px,36%) 1fr 70px;gap:10px;align-items:center;font-size:13px}
+.lista-bar .l>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista-bar.mono .l>span:first-child{font-family:var(--mono);font-size:12.5px}
+.lista-bar .pista{height:10px;background:var(--panel2);border-radius:2px}
+.lista-bar .pista i{display:block;height:100%;border-radius:2px}
+.lista-bar .n{font-family:var(--mono);text-align:right;white-space:nowrap}
+
+.alertas{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.alertas li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px}
+.alertas i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+
+.grafico{position:relative;width:100%}
+.grafico svg{display:block;width:100%;overflow:visible}
+.grafico text{font-family:var(--mono);font-size:11px;fill:var(--suave)}
+.globo{position:absolute;pointer-events:none;background:var(--globo);border:1px solid var(--oro);border-radius:4px;padding:6px 9px;font-family:var(--mono);font-size:12px;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:2}
+.claves{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;font-size:12.5px;color:var(--suave)}
+.claves span{display:flex;align-items:center;gap:6px}
+.claves i{width:14px;height:3px;border-radius:2px}
+
+.calor{display:grid;grid-template-columns:auto repeat(7,minmax(0,1fr));gap:3px;font-family:var(--mono);font-size:11px;color:var(--suave);align-items:center}
+.calor .c{height:22px;border-radius:3px;background:var(--panel2);display:flex;align-items:center;justify-content:center;color:var(--texto);font-size:10.5px}
+.calor .sem{padding-right:8px;white-space:nowrap}
+.calor .dia{text-align:center;padding-bottom:2px}
+
+.vacio{font-size:13.5px;color:var(--suave);background:var(--panel2);border:1px dashed var(--borde);border-radius:6px;padding:14px}
+.vacio code{font-family:var(--mono);color:var(--oro2);font-size:12.5px}
+
+.tabla{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--borde) transparent}
+.suave{color:var(--suave)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:11.5px;font-weight:600;color:var(--suave);text-transform:uppercase;letter-spacing:.7px;padding:8px 10px;border-bottom:1px solid var(--borde);white-space:nowrap}
+th button{font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;background:none;border:0;padding:0}
+th button:hover,th button.activo{color:var(--oro2)}
+td{padding:8px 10px;border-bottom:1px solid var(--linea);white-space:nowrap}
+td.num,th.num{text-align:right;font-family:var(--mono)}
+td.largo{white-space:normal;min-width:230px;max-width:420px;font-size:13px;line-height:1.4;color:var(--suave)}
+td .id-api{display:block;font-family:var(--mono);font-size:11.5px;color:var(--tenue)}
+td .correo{display:block;font-family:var(--mono);font-size:12px;color:var(--suave)}
+tr:last-child td{border-bottom:0}
+tr.clic{cursor:pointer}
+tr.clic:hover td{background:var(--panel2)}
+.eti{display:inline-block;font-family:var(--mono);font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:3px;border:1px solid var(--borde);color:var(--suave)}
+.eti.activo{color:var(--ok);border-color:var(--ok)}
+.eti.parado{color:var(--aviso);border-color:var(--aviso)}
+.eti.sin_uso,.eti.baja{color:var(--error);border-color:var(--error)}
+.eti.ex{color:var(--tenue)}
+.eti.alta{color:var(--ok);border-color:var(--ok)}
+.mini{display:inline-block;vertical-align:middle;width:70px;height:8px;background:var(--panel2);border-radius:2px;margin-right:8px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--ok)}
+.pie-tabla{margin-top:10px;font-size:12.5px;color:var(--suave)}
+
+dialog{width:min(980px,calc((100vw - 24px)/var(--z,1)));max-height:calc((100vh - 24px)/var(--z,1));background:var(--fondo);color:var(--texto);border:1px solid var(--oro);border-radius:10px;padding:18px;overflow:auto}
+dialog::backdrop{background:rgba(5,9,18,.72)}
+.ficha-cab{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.ficha-cab h2{font-size:19px}
+footer{font-size:12px;color:var(--tenue);text-align:center;padding-top:6px}
+@media (max-width:600px){
+  h1{font-size:19px} .kpi .val{font-size:23px} .tarjeta{padding:14px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fila.dos{grid-template-columns:minmax(0,1fr)} .fila{grid-template-columns:minmax(0,1fr)}
+  #reloj-box{display:none} .nota-rango{margin-left:0}
+}
+/* propio de este panel */
+.eti.ok{color:var(--ok);border-color:var(--ok)}
+.eti.aviso{color:var(--aviso);border-color:var(--aviso)}
+.eti.mal{color:var(--error);border-color:var(--error)}
+.eti.tenue{color:var(--tenue)}
+.eti.oro{color:var(--oro2);border-color:var(--oro)}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 24px));background:var(--globo);border:1px solid var(--oro);border-radius:6px;padding:11px 16px;font-size:14px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#msg.mal{border-color:var(--error)}
+.btn.peligro{color:var(--error);border-color:var(--error)}
+.btn.peligro:hover{color:var(--error);filter:brightness(1.15)}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.campo{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--suave);text-transform:uppercase;letter-spacing:.7px;min-width:0}
+.campo.ancho{grid-column:1/-1}
+.campo input,.campo select,.campo textarea{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:8px 10px;width:100%;color-scheme:dark}
+html[data-tema=claro] .campo textarea{color-scheme:light}
+.campo textarea{min-height:84px;resize:vertical;line-height:1.45}
+.campo small{text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--tenue)}
+textarea:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
+.marca-c{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--texto);text-transform:none;letter-spacing:0}
+.marca-c input,td input[type=checkbox]{width:16px;height:16px;accent-color:var(--oro);flex:none}
+.botonera{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lista-sel{max-height:420px;overflow:auto;border:1px solid var(--borde);border-radius:6px}
+.lista-sel table th{position:sticky;top:0;background:var(--panel);z-index:1}
+.ed-p{display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.ed-cab{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.ed-cab b{font-family:var(--mono);font-size:13px;color:var(--oro2)}
+.ed-op{display:flex;gap:8px;align-items:center}
+.ed-op input[type=text]{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:7px 9px}
+.ed-op input[type=radio],.ed-op input[type=checkbox]{width:17px;height:17px;accent-color:var(--ok);flex:none}
+.ed-nota{font-size:12.5px;color:var(--suave)}
+#dlg-editor{width:min(860px,calc((100vw - 24px)/var(--z,1)))}
+#dlg-conf{width:min(460px,calc((100vw - 24px)/var(--z,1)))}
+#dlg-conf p{margin:0 0 4px;font-size:14.5px;white-space:pre-line}
+.preg h2{font-size:15px;white-space:pre-line}
+.preg .lista-bar .l{grid-template-columns:minmax(120px,46%) 1fr 92px}
+.preg .lista-bar .l>span:first-child{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.comentarios{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+.comentarios div{background:var(--panel2);border-radius:4px;padding:8px 10px;font-size:13.5px}
+.comentarios span{display:block;font-size:12px;color:var(--tenue);margin-top:3px}
+.resp-op{display:flex;gap:9px;align-items:flex-start;padding:6px 9px;border:1px solid var(--linea);border-radius:4px;font-size:13.5px;margin-top:5px}
+.resp-op.bien{border-color:var(--ok)} .resp-op.mal{border-color:var(--error)}
+.resp-op em{margin-left:auto;font-style:normal;font-family:var(--mono);font-size:11.5px;white-space:nowrap;color:var(--suave)}
+.resp-op.bien em{color:var(--ok)} .resp-op.mal em{color:var(--error)}
+.columnas rect{fill:var(--oro)} .columnas rect:hover{fill:var(--oro2)}
+.columnas line{stroke:var(--linea)}
+td.acc{text-align:right}
+td.acc .btn{padding:4px 9px;margin-left:4px}
+</style>
+</head>
+<body>
+<div class="pagina">
+
+  <header>
+    <div class="marca">
+      <img class="logo oscuro" alt="SGP, Servicios Generales de la Plana" src="logo-oscuro.png">
+      <img class="logo claro" alt="SGP, Servicios Generales de la Plana" src="logo-claro.png">
+      <div>
+        <h1>Cuestionarios de ciberseguridad</h1>
+        <div class="sub">Envíos por correo, quién ha respondido y resultados</div>
+      </div>
+    </div>
+    <div class="acciones">
+      <span class="chip demo" id="chip-demo" hidden>DATOS SIMULADOS</span>
+      <span class="chip" id="chip-fecha">Cargando…</span>
+      <button class="btn" id="btn-tema" type="button" aria-label="Cambiar entre tema claro y oscuro">Tema claro</button>
+      <button class="btn" id="btn-admin" type="button" hidden>Administrador</button>
+      <button class="btn principal" id="btn" type="button">Actualizar</button>
+      <div id="reloj-box"><div id="clock">--/--/---- --:--:--</div><div id="servidor"></div></div>
+    </div>
+  </header>
+
+  <div id="error" role="alert"></div>
+
+  <section class="filtros" aria-label="Filtros" id="filtros">
+    <div class="grupo">
+      <label for="f-envio">Envío</label>
+      <select id="f-envio"><option value="">Todos</option></select>
+    </div>
+    <div class="grupo">
+      <label for="f-empresa">Empresa</label>
+      <select id="f-empresa"><option value="">Todas</option></select>
+    </div>
+    <div class="grupo">
+      <label for="f-dep">Departamento</label>
+      <select id="f-dep"><option value="">Todos</option></select>
+    </div>
+    <span class="nota-rango" id="nota-rango"></span>
+  </section>
+
+  <nav class="pestanas" role="tablist" aria-label="Secciones" id="pestanas">
+    <button role="tab" data-tab="resumen">Resumen</button>
+    <button role="tab" data-tab="envios">Envíos</button>
+    <button role="tab" data-tab="respuestas">Quién ha respondido</button>
+    <button role="tab" data-tab="preguntas">Preguntas</button>
+    <button role="tab" data-tab="departamentos">Departamentos</button>
+    <button role="tab" data-tab="personas">Personas</button>
+    <button role="tab" data-tab="admin" id="tab-admin" hidden>Administración</button>
+  </nav>
+
+  <main id="contenido" class="panel" role="tabpanel"></main>
+
+  <footer id="pie"></footer>
+</div>
+
+<dialog id="ficha"><div id="ficha-cuerpo"></div></dialog>
+<dialog id="dlg-editor"><div id="editor"></div></dialog>
+<dialog id="dlg-conf">
+  <h2 id="conf-titulo" style="margin:0 0 8px;font-size:17px"></h2>
+  <p id="conf-texto"></p>
+  <div class="adm-botones"><button class="btn" type="button" id="conf-no">Cancelar</button><button class="btn principal" type="button" id="conf-si">Aceptar</button></div>
+</dialog>
+<dialog id="dlg-admin">
+  <form id="f-admin">
+    <h2>Modo administrador</h2>
+    <p class="ayuda" id="adm-ayuda">Hace falta para crear cuestionarios, subir destinatarios y hacer envíos.</p>
+    <label class="adm-campo">Contraseña<input type="password" id="adm-clave" autocomplete="current-password" required></label>
+    <div id="adm-msg" role="alert" style="color:var(--error);font-size:13.5px;margin-top:10px;min-height:18px"></div>
+    <div class="adm-botones"><button class="btn" type="button" id="adm-cancelar">Cancelar</button><button class="btn principal" type="submit">Entrar</button></div>
+  </form>
+</dialog>
+<div id="msg" role="status" hidden></div>
+
+<script>
+(function(){
+"use strict";
+var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
+var NE={cuestionario:"",titulo:"",asunto:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
+var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
+
+function $(i){return document.getElementById(i)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function norm(s){return String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
+function p2(n){return String(n).padStart(2,"0")}
+function fFecha(iso){if(!iso)return"";var d=new Date(iso);if(isNaN(d))return"";return p2(d.getDate())+"/"+p2(d.getMonth()+1)+"/"+d.getFullYear()+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+function fDia(iso){if(!iso)return"";var p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:""}
+function pct(a,b){return b?Math.round(100*a/b):0}
+function n1(v){return v==null?"–":(Math.round(v*10)/10).toLocaleString("es-ES")}
+function media(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null}
+function unicos(a){var v={},r=[];a.forEach(function(x){if(x&&!v[x]){v[x]=1;r.push(x)}});return r.sort(function(a,b){return a.localeCompare(b,"es")})}
+function vacio(html){return '<div class="vacio">'+html+'</div>'}
+function kpi(rot,val,nota,tono){return '<div class="tarjeta kpi'+(tono?" tono "+tono:"")+'"><div class="rot">'+esc(rot)+'</div><div class="val">'+val+'</div><div class="nota">'+(nota||"&nbsp;")+'</div></div>'}
+function tarjeta(titulo,ayuda,cuerpo,herr){return '<div class="tarjeta"><div class="cab"><div><h2>'+titulo+'</h2><p class="ayuda">'+ayuda+'</p></div>'+(herr?'<div class="herr">'+herr+'</div>':'')+'</div>'+cuerpo+'</div>'}
+function mini(p,color){return '<span class="mini"><i style="width:'+Math.min(100,p)+'%'+(color?";background:"+color:"")+'"></i></span>'+p+' %'}
+function tonoNota(v,ap){return v==null?"":v>=ap?"ok":v>=ap-20?"aviso":"mal"}
+function colorTono(t){return t==="ok"?"var(--ok)":t==="aviso"?"var(--aviso)":t==="mal"?"var(--error)":"var(--tenue)"}
+
+var EST={respondido:["Respondido","ok"],abierto:["Abierto, sin responder","aviso"],pendiente:["Sin abrir","tenue"],error:["Error de envío","mal"],sin_enviar:["Sin enviar","tenue"],cola:["Enviando…","oro"]};
+function estadoDe(d){return d.respondido?"respondido":d.cola?"cola":!d.enviado?(d.error?"error":"sin_enviar"):d.abierto?"abierto":"pendiente"}
+function eti(est){return '<span class="eti '+EST[est][1]+'">'+EST[est][0]+'</span>'}
+
+/* ------------------------------------------------------------ datos derivados */
+function enviosVistos(){return D.envios.filter(function(e){return !F.envio||e.id===F.envio})}
+function filas(envios){var r=[];(envios||enviosVistos()).forEach(function(e){e.destinatarios.forEach(function(d){if(F.empresa&&d.empresa!==F.empresa)return;if(F.dep&&d.departamento!==F.dep)return;r.push({d:d,e:e,est:estadoDe(d)})})});return r}
+function resumen(fs){
+  var r={total:fs.length,enviados:0,respondidos:0,abiertos:0,errores:0,cola:0,notas:[],aprobados:0};
+  fs.forEach(function(f){var d=f.d;if(d.enviado)r.enviados++;if(d.respondido)r.respondidos++;else if(d.abierto)r.abiertos++;if(f.est==="error")r.errores++;if(d.cola)r.cola++;
+    if(d.respondido&&d.nota!=null){r.notas.push(d.nota);if(d.nota>=f.e.cuestionario.aprobado)r.aprobados++}});
+  r.media=media(r.notas);return r;
+}
+function acierta(p,v){if(!p.correctas)return null;var m=p.tipo==="unica"?(v==null?[]:[v]):(v||[]);return m.length===p.correctas.length&&m.every(function(x){return p.correctas.indexOf(x)>=0})}
+function statsPregunta(p,fs){
+  var s={n:0,cuenta:(p.opciones||[]).map(function(){return 0}),aciertos:0,escala:[0,0,0,0,0],suma:0,textos:[]};
+  fs.forEach(function(f){var d=f.d;if(!d.respondido||!d.respuestas||!(p.id in d.respuestas))return;var v=d.respuestas[p.id];
+    if(p.tipo==="texto"){if(v)s.textos.push({t:v,d:d});return}
+    if(v==null||(p.tipo==="multiple"&&!v.length))return;s.n++;
+    if(p.tipo==="unica")s.cuenta[v]++;else if(p.tipo==="multiple")v.forEach(function(i){s.cuenta[i]++});else{s.escala[v-1]++;s.suma+=v}
+    if(acierta(p,v))s.aciertos++});
+  return s;
+}
+
+/* ---------------------------------------------------------------- tablas */
+function tabla(clave,cols,datos,opc){
+  opc=opc||{};var o=ORD[clave]||opc.orden||null;
+  if(o){var c=cols[o.i];if(c&&c.v)datos=datos.slice().sort(function(a,b){var x=c.v(a),y=c.v(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;var r=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"es",{numeric:true});return o.d*r})}
+  TABLAS[clave]={cols:cols,datos:datos,clic:opc.clic};
+  if(!datos.length)return vacio(opc.vacio||"No hay datos con estos filtros.");
+  var tope=opc.tope||400,h='<div class="tabla"><table><thead><tr>'+cols.map(function(c,i){return '<th'+(c.num?' class="num"':'')+'>'+(c.v?'<button type="button" data-accion="ordenar" data-tabla="'+clave+'" data-i="'+i+'"'+(o&&o.i===i?' class="activo"':'')+'>'+esc(c.t)+(o&&o.i===i?(o.d>0?" ▲":" ▼"):"")+'</button>':esc(c.t))+'</th>'}).join("")+'</tr></thead><tbody>';
+  datos.slice(0,tope).forEach(function(r,n){h+='<tr'+(opc.clic?' class="clic" tabindex="0" data-accion="fila" data-tabla="'+clave+'" data-n="'+n+'"':'')+'>'+cols.map(function(c){return '<td class="'+(c.num?"num ":"")+(c.cls||"")+'">'+(c.h?c.h(r):esc(c.v(r)))+'</td>'}).join("")+'</tr>'});
+  h+='</tbody></table></div>';
+  if(datos.length>tope)h+='<div class="pie-tabla">Se muestran las primeras '+tope+' de '+datos.length+' filas. Usa el buscador o exporta a CSV para verlas todas.</div>';
+  return h;
+}
+function exportar(clave,nombre){
+  var t=TABLAS[clave];if(!t)return;
+  var cols=t.cols.filter(function(c){return c.v||c.c}),q=function(v){v=v==null?"":String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var l=[cols.map(function(c){return q(c.t)}).join(";")];
+  t.datos.forEach(function(r){l.push(cols.map(function(c){var v=(c.c||c.v)(r);return q(typeof v==="number"?String(v).replace(".",","):v)}).join(";"))});
+  descargar(nombre+".csv","﻿"+l.join("\r\n"),"text/csv;charset=utf-8");
+}
+function descargar(nombre,contenido,tipo){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([contenido],{type:tipo}));a.download=nombre;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function btnCsv(clave,nombre){return '<button class="btn" type="button" data-accion="csv" data-tabla="'+clave+'" data-nombre="'+nombre+'">Exportar CSV</button>'}
+function buscador(clave,texto){return '<input type="search" data-busca="'+clave+'" placeholder="'+esc(texto)+'" value="'+esc(BUSCA[clave]||"")+'" aria-label="'+esc(texto)+'">'}
+function coincide(clave,campos){var q=norm(BUSCA[clave]||"").trim();if(!q)return true;return norm(campos.join(" ")).indexOf(q)>=0}
+
+/* --------------------------------------------------------------- gráficos */
+function listaBar(items,opc){
+  opc=opc||{};if(!items.length)return vacio(opc.vacio||"Sin datos.");
+  var max=opc.max||Math.max.apply(null,items.map(function(i){return i.v}))||1;
+  return '<div class="lista-bar">'+items.map(function(i){return '<div class="l"><span title="'+esc(i.t)+'">'+esc(i.t)+'</span><span class="pista"><i style="width:'+Math.max(0,Math.min(100,100*i.v/max))+'%;background:'+(i.color||"var(--oro)")+'"></i></span><span class="n">'+i.n+'</span></div>'}).join("")+'</div>';
+}
+function columnas(dias){
+  if(!dias.length)return vacio("Todavía no hay respuestas.");
+  var W=640,H=190,izq=30,inf=24,sup=8,max=Math.max.apply(null,dias.map(function(d){return d.v}))||1,an=(W-izq)/dias.length,h='<div class="grafico columnas"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Respuestas por día">';
+  var paso=max<=5?1:Math.ceil(max/4);
+  for(var v=0;v<=max;v+=paso){var y=sup+(H-inf-sup)*(1-v/max);h+='<line x1="'+izq+'" x2="'+W+'" y1="'+y+'" y2="'+y+'"/><text x="'+(izq-6)+'" y="'+(y+4)+'" text-anchor="end">'+v+'</text>'}
+  var cada=Math.ceil(dias.length/8);
+  dias.forEach(function(d,i){var al=(H-inf-sup)*d.v/max,x=izq+i*an;
+    if(d.v)h+='<rect x="'+(x+an*.15)+'" y="'+(H-inf-al)+'" width="'+(an*.7)+'" height="'+al+'" rx="2"><title>'+fDia(d.dia)+': '+d.v+' respuesta'+(d.v===1?"":"s")+'</title></rect>';
+    if(i%cada===0)h+='<text x="'+(x+an/2)+'" y="'+(H-7)+'" text-anchor="middle">'+d.dia.slice(8)+'/'+d.dia.slice(5,7)+'</text>'});
+  return h+'</svg></div>';
+}
+function porDia(fs){
+  var c={},min=null;fs.forEach(function(f){if(!f.d.respondido)return;var k=f.d.respondido.slice(0,10);c[k]=(c[k]||0)+1;if(!min||k<min)min=k});
+  if(!min)return[];var r=[],d=new Date(min+"T12:00:00"),hoy=new Date();hoy.setHours(12,0,0,0);var ult=Object.keys(c).sort().pop(),fin=new Date(ult+"T12:00:00");if(hoy-fin<8*864e5)fin=hoy;
+  while(d<=fin&&r.length<120){var k=d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());r.push({dia:k,v:c[k]||0});d.setDate(d.getDate()+1)}
+  return r;
+}
+function grupos(fs,campo){
+  var g={};fs.forEach(function(f){var k=f.d[campo]||"Sin indicar";(g[k]=g[k]||[]).push(f)});
+  return Object.keys(g).map(function(k){var r=resumen(g[k]);r.nombre=k;r.part=pct(r.respondidos,r.total);return r});
+}
+
+/* --------------------------------------------------------------- pestañas */
+function vResumen(){
+  var fs=filas(),R=resumen(fs),es=enviosVistos();
+  if(!D.envios.length)return vacio(D.admin?"Todavía no hay ningún envío. Ve a <b>Administración</b>: sube la lista de destinatarios, crea o carga un cuestionario y haz el primer envío.":"Todavía no hay ningún envío.");
+  var ap=es.length===1?es[0].cuestionario.aprobado:D.aprobado,pend=R.enviados-R.respondidos;
+  var h='<div class="kpis">'+
+    kpi("Envíos",es.length,es.length===1?esc(es[0].titulo):"cuestionarios enviados","oro")+
+    kpi("Destinatarios",R.total,R.enviados+" correos entregados"+(R.cola?" · "+R.cola+" en cola":""))+
+    kpi("Han respondido",R.respondidos,pct(R.respondidos,R.total)+" % de participación",pct(R.respondidos,R.total)>=70?"ok":pct(R.respondidos,R.total)>=40?"aviso":"mal")+
+    kpi("Sin responder",Math.max(0,pend),R.abiertos+" abrieron el enlace sin terminar")+
+    (R.notas.length?kpi("Nota media",n1(R.media),"sobre 100, en evaluaciones",tonoNota(R.media,ap))+kpi("Aprobados",pct(R.aprobados,R.notas.length)+" %",R.aprobados+" de "+R.notas.length+" evaluaciones",pct(R.aprobados,R.notas.length)>=70?"ok":"aviso"):"")+
+    (R.errores?kpi("Errores de envío",R.errores,"correos que no salieron","mal"):"")+'</div>';
+  var porEnvio=es.map(function(e){var r=resumen(filas([e]));return{t:e.titulo,v:pct(r.respondidos,r.total),n:r.respondidos+" / "+r.total}});
+  var deps=grupos(fs,"departamento").sort(function(a,b){return b.part-a.part});
+  h+='<div class="fila dos">'+tarjeta("Respuestas por día","Cuándo ha ido contestando la gente.",columnas(porDia(fs)))+
+    tarjeta("Participación por departamento","Porcentaje de destinatarios que ha respondido.",listaBar(deps.map(function(g){return{t:g.nombre,v:g.part,n:g.part+" %",color:g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)"}}),{max:100}))+'</div>';
+  var fallos=[];es.forEach(function(e){if(e.cuestionario.tipo!=="evaluacion")return;var fe=filas([e]);e.cuestionario.preguntas.forEach(function(p,i){if(!p.correctas)return;var s=statsPregunta(p,fe);if(s.n)fallos.push({t:p.texto,e:e.titulo,v:100-pct(s.aciertos,s.n),n:s.n,i:i+1})})});
+  fallos.sort(function(a,b){return b.v-a.v});
+  var tramos=[["90 a 100",90,101,"var(--ok)"],["70 a 89",70,90,"var(--verde)"],["50 a 69",50,70,"var(--aviso)"],["Menos de 50",0,50,"var(--error)"]].map(function(t){var n=R.notas.filter(function(v){return v>=t[1]&&v<t[2]}).length;return{t:t[0],v:n,n:n+" · "+pct(n,R.notas.length)+" %",color:t[3]}});
+  h+='<div class="fila dos">'+tarjeta("Participación por envío","Respondidos sobre destinatarios.",listaBar(porEnvio,{max:100}))+
+    (R.notas.length?tarjeta("Distribución de notas","Personas en cada tramo de nota.",listaBar(tramos)):"")+'</div>';
+  if(fallos.length)h+=tarjeta("Preguntas con más fallos","Dónde conviene reforzar la formación. El detalle está en la pestaña Preguntas.",listaBar(fallos.slice(0,6).map(function(f){return{t:f.t,v:f.v,n:f.v+" % falla",color:f.v>=50?"var(--error)":f.v>=30?"var(--aviso)":"var(--ok)"}}),{max:100}));
+  return h;
+}
+
+function vEnvios(){
+  var cols=[
+    {t:"Envío",v:function(e){return e.titulo},h:function(e){return '<b>'+esc(e.titulo)+'</b><span class="correo">'+esc(e.cuestionario.titulo)+'</span>'}},
+    {t:"Tipo",v:function(e){return e.cuestionario.tipo==="evaluacion"?"Evaluación":"Encuesta"}},
+    {t:"Creado",v:function(e){return e.creado},h:function(e){return fFecha(e.creado)},c:function(e){return fFecha(e.creado)}},
+    {t:"Fecha límite",v:function(e){return e.limite||null},h:function(e){return e.limite?fDia(e.limite):'<span class="suave">Sin límite</span>'},c:function(e){return fDia(e.limite)}},
+    {t:"Estado",v:function(e){return e._r.cola?"Enviando":e.cerrado?"Cerrado":"Abierto"},h:function(e){return e._r.cola?'<span class="eti oro">Enviando… '+e._r.cola+'</span>':e.cerrado?'<span class="eti tenue">Cerrado</span>':'<span class="eti ok">Abierto</span>'}},
+    {t:"Destinatarios",num:1,v:function(e){return e._r.total}},
+    {t:"Enviados",num:1,v:function(e){return e._r.enviados},h:function(e){return e._r.enviados+(e._r.errores?' <span class="eti mal">'+e._r.errores+' error'+(e._r.errores>1?"es":"")+'</span>':'')}},
+    {t:"Respondidos",num:1,v:function(e){return e._r.respondidos}},
+    {t:"Participación",num:1,v:function(e){return pct(e._r.respondidos,e._r.total)},h:function(e){return mini(pct(e._r.respondidos,e._r.total))},c:function(e){return pct(e._r.respondidos,e._r.total)}},
+    {t:"Nota media",num:1,v:function(e){return e._r.media==null?null:Math.round(e._r.media*10)/10},h:function(e){return e._r.media==null?'<span class="suave">–</span>':n1(e._r.media)}}
+  ];
+  var es=enviosVistos().map(function(e){e._r=resumen(filas([e]));return e});
+  return tarjeta("Envíos","Cada envío es un cuestionario mandado a un grupo de personas. Pulsa una fila para ver el detalle"+(D.admin?" y las acciones (recordatorio, cerrar, borrar).":"."),tabla("envios",cols,es,{clic:"envio",vacio:"Todavía no hay envíos."}),btnCsv("envios","envios"));
+}
+
+function colsRespuestas(){return [
+  {t:"Persona",v:function(f){return f.d.nombre},h:function(f){return esc(f.d.nombre)+'<span class="correo">'+esc(f.d.email)+'</span>'}},
+  {t:"Correo",c:function(f){return f.d.email}},
+  {t:"Departamento",v:function(f){return f.d.departamento||null}},
+  {t:"Empresa",v:function(f){return f.d.empresa||null}},
+  {t:"Envío",v:function(f){return f.e.titulo}},
+  {t:"Estado",v:function(f){return EST[f.est][0]},h:function(f){return eti(f.est)+(f.d.error&&f.est!=="error"?' <span class="eti mal" title="'+esc(f.d.error)+'">Falló el recordatorio</span>':'')}},
+  {t:"Enviado",v:function(f){return f.d.enviado},h:function(f){return f.d.enviado?fFecha(f.d.enviado):(f.d.error?'<span class="suave" title="'+esc(f.d.error)+'">'+esc(f.d.error)+'</span>':'')},c:function(f){return fFecha(f.d.enviado)}},
+  {t:"Respondido",v:function(f){return f.d.respondido},h:function(f){return fFecha(f.d.respondido)},c:function(f){return fFecha(f.d.respondido)}},
+  {t:"Aciertos",num:1,v:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos:null},h:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" / "+f.d.puntuables:""},c:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" de "+f.d.puntuables:""}},
+  {t:"Nota",num:1,v:function(f){return f.d.respondido?f.d.nota:null},h:function(f){return f.d.respondido&&f.d.nota!=null?'<b style="color:'+colorTono(tonoNota(f.d.nota,f.e.cuestionario.aprobado))+'">'+n1(f.d.nota)+'</b>':""}},
+  {t:"Recordatorios",num:1,v:function(f){return f.d.recordatorios||0}}
+]}
+function vRespuestas(){
+  var todas=filas(),cuenta={};todas.forEach(function(f){cuenta[f.est]=(cuenta[f.est]||0)+1});
+  var fs=todas.filter(function(f){return(!FEST||f.est===FEST)&&coincide("respuestas",[f.d.nombre,f.d.email,f.d.departamento,f.d.empresa])});
+  var sub='<div class="subpestanas">'+[["","Todos",todas.length]].concat(Object.keys(EST).filter(function(k){return cuenta[k]}).map(function(k){return[k,EST[k][0],cuenta[k]]})).map(function(s){return '<button type="button" data-accion="fest" data-v="'+s[0]+'" aria-selected="'+(FEST===s[0])+'">'+esc(s[1])+'<span>'+s[2]+'</span></button>'}).join("")+'</div>';
+  var cols=colsRespuestas().filter(function(c){return c.h||c.v});
+  var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:6,d:-1}});
+  TABLAS.respuestas.cols=colsRespuestas();
+  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas.",h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
+}
+
+function vPreguntas(){
+  if(!D.envios.length)return vacio("Todavía no hay envíos.");
+  var e=F.envio?enviosVistos()[0]:D.envios[0],fs=filas([e]),R=resumen(fs),c=e.cuestionario,ev=c.tipo==="evaluacion";
+  var h=(F.envio?"":'<div class="fuente"><span class="punto aviso"></span><div>Las estadísticas por pregunta son de un solo envío. Se muestra el más reciente, <b>'+esc(e.titulo)+'</b>; elige otro en el filtro «Envío».</div></div>');
+  if(!R.respondidos)return h+vacio("Nadie ha respondido todavía a «"+esc(e.titulo)+"» con estos filtros.");
+  var st=c.preguntas.map(function(p){return statsPregunta(p,fs)});
+  if(ev){
+    var cols=[{t:"N.º",num:1,v:function(r){return r.i}},{t:"Pregunta",v:function(r){return r.p.texto},cls:"largo"},{t:"Respuestas",num:1,v:function(r){return r.s.n}},{t:"Aciertan",num:1,v:function(r){return pct(r.s.aciertos,r.s.n)},h:function(r){var a=pct(r.s.aciertos,r.s.n);return mini(a,a>=70?"var(--ok)":a>=50?"var(--aviso)":"var(--error)")}},{t:"Fallan",num:1,v:function(r){return r.s.n-r.s.aciertos}}];
+    var punt=c.preguntas.map(function(p,i){return{p:p,s:st[i],i:i+1}}).filter(function(r){return r.p.correctas});
+    h+=tarjeta("Aciertos por pregunta",R.respondidos+" personas han respondido. Ordena por «Aciertan» para ver las más difíciles.",tabla("preguntas",cols,punt,{orden:{i:3,d:1}}),btnCsv("preguntas","aciertos-por-pregunta"));
+  }
+  h+='<div class="fila dos">';
+  c.preguntas.forEach(function(p,i){
+    var s=st[i],cuerpo,ayuda;
+    if(p.tipo==="texto"){ayuda=s.textos.length+" comentario"+(s.textos.length===1?"":"s");cuerpo=s.textos.length?'<div class="comentarios">'+s.textos.map(function(t){return '<div>'+esc(t.t)+'<span>'+esc(t.d.nombre)+(t.d.departamento?" · "+esc(t.d.departamento):"")+'</span></div>'}).join("")+'</div>':vacio("Nadie ha escrito nada.")}
+    else if(p.tipo==="escala"){ayuda=s.n+" respuestas · media "+n1(s.n?s.suma/s.n:null)+" sobre 5 (1 = "+esc(p.min)+", 5 = "+esc(p.max)+")";cuerpo=listaBar(s.escala.map(function(v,k){return{t:String(k+1),v:v,n:v+" · "+pct(v,s.n)+" %"}}))}
+    else{ayuda=s.n+" respuestas"+(p.correctas?" · acierta el "+pct(s.aciertos,s.n)+" %":"")+(p.tipo==="multiple"?" · se podían marcar varias":"");
+      cuerpo=listaBar(p.opciones.map(function(o,k){var ok=p.correctas&&p.correctas.indexOf(k)>=0;return{t:(ok?"✓ ":"")+o,v:s.cuenta[k],n:s.cuenta[k]+" · "+pct(s.cuenta[k],s.n)+" %",color:p.correctas?(ok?"var(--ok)":"var(--error)"):COLORES[k%COLORES.length]}}),{max:s.n||1})}
+    h+='<div class="tarjeta preg"><div class="cab"><div><h2>'+(i+1)+'. '+esc(p.texto)+'</h2><p class="ayuda">'+ayuda+'</p></div></div>'+cuerpo+'</div>';
+  });
+  return h+'</div>';
+}
+
+function vDepartamentos(){
+  var fs=filas();if(!fs.length)return vacio("No hay datos con estos filtros.");
+  function cols(nombre){return [
+    {t:nombre,v:function(g){return g.nombre}},
+    {t:"Destinatarios",num:1,v:function(g){return g.total}},
+    {t:"Respondidos",num:1,v:function(g){return g.respondidos}},
+    {t:"Participación",num:1,v:function(g){return g.part},h:function(g){return mini(g.part,g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)")}},
+    {t:"Sin abrir",num:1,v:function(g){return g.enviados-g.respondidos-g.abiertos}},
+    {t:"Nota media",num:1,v:function(g){return g.media==null?null:Math.round(g.media*10)/10},h:function(g){return g.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(g.media,D.aprobado))+'">'+n1(g.media)+'</b>'}},
+    {t:"Aprobados",num:1,v:function(g){return g.notas.length?pct(g.aprobados,g.notas.length):null},h:function(g){return g.notas.length?pct(g.aprobados,g.notas.length)+" %":'<span class="suave">–</span>'}}
+  ]}
+  var deps=grupos(fs,"departamento"),emps=grupos(fs,"empresa"),conNota=deps.filter(function(g){return g.media!=null}).sort(function(a,b){return a.media-b.media});
+  var h='';
+  if(conNota.length)h+='<div class="fila dos">'+tarjeta("Nota media por departamento","De menor a mayor, en evaluaciones.",listaBar(conNota.map(function(g){return{t:g.nombre,v:g.media,n:n1(g.media),color:colorTono(tonoNota(g.media,D.aprobado))}}),{max:100}))+
+    tarjeta("Participación por departamento","Porcentaje que ha respondido.",listaBar(deps.slice().sort(function(a,b){return a.part-b.part}).map(function(g){return{t:g.nombre,v:g.part,n:g.respondidos+" / "+g.total,color:g.part>=70?"var(--ok)":g.part>=40?"var(--aviso)":"var(--error)"}}),{max:100}))+'</div>';
+  h+=tarjeta("Departamentos","Participación y resultados por departamento.",tabla("deps",cols("Departamento"),deps,{orden:{i:3,d:1}}),btnCsv("deps","departamentos"));
+  if(emps.length>1||(emps.length===1&&emps[0].nombre!=="Sin indicar"))h+=tarjeta("Empresas","Participación y resultados por empresa.",tabla("emps",cols("Empresa"),emps,{orden:{i:3,d:1}}),btnCsv("emps","empresas"));
+  return h;
+}
+
+function personasAgrupadas(){
+  var g={};filas().forEach(function(f){var p=g[f.d.email]=g[f.d.email]||{email:f.d.email,nombre:f.d.nombre,departamento:f.d.departamento,empresa:f.d.empresa,fs:[]};p.fs.push(f)});
+  return Object.keys(g).map(function(k){var p=g[k],r=resumen(p.fs);p.total=r.total;p.respondidos=r.respondidos;p.media=r.media;p.part=pct(r.respondidos,r.total);p.ultimo=p.fs.map(function(f){return f.d.respondido||""}).sort().pop()||null;return p});
+}
+function vPersonas(){
+  var ps=personasAgrupadas().filter(function(p){return coincide("personas",[p.nombre,p.email,p.departamento,p.empresa])});
+  var cols=[
+    {t:"Persona",v:function(p){return p.nombre},h:function(p){return esc(p.nombre)+'<span class="correo">'+esc(p.email)+'</span>'}},
+    {t:"Correo",c:function(p){return p.email}},
+    {t:"Departamento",v:function(p){return p.departamento||null}},
+    {t:"Empresa",v:function(p){return p.empresa||null}},
+    {t:"Recibidos",num:1,v:function(p){return p.total}},
+    {t:"Respondidos",num:1,v:function(p){return p.respondidos}},
+    {t:"Participación",num:1,v:function(p){return p.part},h:function(p){return mini(p.part)}},
+    {t:"Nota media",num:1,v:function(p){return p.media==null?null:Math.round(p.media*10)/10},h:function(p){return p.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(p.media,D.aprobado))+'">'+n1(p.media)+'</b>'}},
+    {t:"Última respuesta",v:function(p){return p.ultimo},h:function(p){return fFecha(p.ultimo)},c:function(p){return fFecha(p.ultimo)}}
+  ];
+  var h=tabla("personas",cols.filter(function(c){return c.h||c.v}),ps,{clic:"persona",orden:{i:0,d:1}});TABLAS.personas.cols=cols;
+  return tarjeta("Personas","Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas","personas"));
+}
+
+/* ----------------------------------------------------------------- fichas */
+function abrirFicha(html){$("ficha-cuerpo").innerHTML=html;if(!$("ficha").open)$("ficha").showModal()}
+function cabFicha(titulo,sub){return '<div class="ficha-cab"><div><h2>'+esc(titulo)+'</h2><div class="sub">'+sub+'</div></div><button class="btn" type="button" data-accion="cerrar-ficha">Cerrar</button></div>'}
+function respuestasHtml(f){
+  var d=f.d,c=f.e.cuestionario;if(!d.respondido)return vacio("Todavía no ha respondido."+(d.abierto?" Abrió el enlace el "+fFecha(d.abierto)+".":""));
+  return c.preguntas.map(function(p,i){
+    var v=(d.respuestas||{})[p.id],cuerpo,ok=acierta(p,v);
+    if(p.tipo==="texto")cuerpo=v?'<div class="resp-op">'+esc(v)+'</div>':'<div class="suave" style="font-size:13.5px;margin-top:5px">Sin comentario.</div>';
+    else if(p.tipo==="escala")cuerpo='<div class="resp-op"><b>'+v+'</b> sobre 5 <em>1 = '+esc(p.min)+' · 5 = '+esc(p.max)+'</em></div>';
+    else{var m=p.tipo==="unica"?[v]:(v||[]);cuerpo=p.opciones.map(function(o,k){var marc=m.indexOf(k)>=0,corr=p.correctas&&p.correctas.indexOf(k)>=0;if(!marc&&!corr)return"";return '<div class="resp-op'+(p.correctas?(corr?" bien":" mal"):"")+'">'+esc(o)+'<em>'+(marc&&corr?"Marcó · correcta":marc?"Marcó":"Era la correcta")+'</em></div>'}).join("")}
+    return '<div style="margin-top:14px"><div style="font-size:14px;font-weight:600">'+(ok===true?'<span style="color:var(--ok)">✓</span> ':ok===false?'<span style="color:var(--error)">✗</span> ':'')+(i+1)+'. '+esc(p.texto)+'</div>'+cuerpo+'</div>';
+  }).join("");
+}
+function fichaRespuesta(f){
+  var d=f.d,h=cabFicha(d.nombre,esc(d.email)+(d.departamento?" · "+esc(d.departamento):"")+(d.empresa?" · "+esc(d.empresa):""));
+  h+='<div class="kpis">'+kpi("Envío",'<span style="font-size:15px;white-space:normal;font-family:var(--sans)">'+esc(f.e.titulo)+'</span>',eti(f.est))+
+    kpi("Enviado",'<span style="font-size:17px">'+(fFecha(d.enviado)||"–")+'</span>',d.recordatorios?d.recordatorios+" recordatorio"+(d.recordatorios>1?"s":"")+", último "+fFecha(d.ultimo_recordatorio):"sin recordatorios")+
+    kpi("Respondido",'<span style="font-size:17px">'+(fFecha(d.respondido)||"–")+'</span>',d.abierto&&!d.respondido?"abrió el enlace el "+fFecha(d.abierto):"")+
+    (d.respondido&&d.nota!=null?kpi("Nota",n1(d.nota),d.aciertos+" aciertos de "+d.puntuables,tonoNota(d.nota,f.e.cuestionario.aprobado)):"")+'</div>';
+  if(d.error)h+='<div class="fuente" style="margin-top:12px"><span class="punto error"></span><div><b>Último error de envío:</b> '+esc(d.error)+'</div></div>';
+  if(D.admin&&!d.respondido&&!f.e.cerrado&&!d.cola)h+='<div class="botonera" style="margin-top:12px"><button class="btn" type="button" data-accion="reenviar-uno" data-envio="'+f.e.id+'" data-id="'+d.id+'">'+(d.enviado?"Enviarle un recordatorio":"Volver a enviarle el correo")+'</button></div>';
+  abrirFicha(h+respuestasHtml(f));
+}
+function fichaPersona(p){
+  var h=cabFicha(p.nombre,esc(p.email)+(p.departamento?" · "+esc(p.departamento):"")+(p.empresa?" · "+esc(p.empresa):""));
+  h+='<div class="kpis">'+kpi("Cuestionarios recibidos",p.total,"")+kpi("Respondidos",p.respondidos,p.part+" % de participación")+(p.media!=null?kpi("Nota media",n1(p.media),"en evaluaciones",tonoNota(p.media,D.aprobado)):"")+'</div>';
+  p.fs.forEach(function(f){h+='<div class="tarjeta" style="margin-top:14px"><div class="cab"><div><h2>'+esc(f.e.titulo)+'</h2><p class="ayuda">Enviado el '+(fFecha(f.d.enviado)||"–")+(f.d.respondido?" · respondido el "+fFecha(f.d.respondido):"")+(f.d.respondido&&f.d.nota!=null?" · nota "+n1(f.d.nota):"")+'</p></div><div class="herr">'+eti(f.est)+'</div></div>'+respuestasHtml(f)+'</div>'});
+  abrirFicha(h);
+}
+function fichaEnvio(e){
+  var fs=filas([e]),R=resumen(fs),sinEnviar=fs.filter(function(f){return !f.d.enviado&&!f.d.cola}).length,sinResp=fs.filter(function(f){return f.d.enviado&&!f.d.respondido&&!f.d.cola}).length;
+  var h=cabFicha(e.titulo,esc(e.cuestionario.titulo)+" · "+(e.cuestionario.tipo==="evaluacion"?"Evaluación":"Encuesta")+" · "+e.cuestionario.preguntas.length+" preguntas");
+  h+='<div class="kpis">'+kpi("Estado",'<span style="font-size:19px;font-family:var(--sans)">'+(R.cola?"Enviando…":e.cerrado?"Cerrado":"Abierto")+'</span>',e.limite?"límite "+fDia(e.limite):"sin fecha límite",e.cerrado?"":"ok")+
+    kpi("Enviados",R.enviados+" / "+R.total,(R.cola?R.cola+" en cola · ":"")+(R.errores?R.errores+" con error":"sin errores"),R.errores?"mal":"")+
+    kpi("Respondidos",R.respondidos,pct(R.respondidos,R.total)+" % de participación")+
+    (R.notas.length?kpi("Nota media",n1(R.media),pct(R.aprobados,R.notas.length)+" % aprueba (≥ "+e.cuestionario.aprobado+")",tonoNota(R.media,e.cuestionario.aprobado)):"")+'</div>';
+  h+='<div class="tarjeta" style="margin-top:14px"><h2>Correo enviado</h2><p class="ayuda">Creado el '+fFecha(e.creado)+' · Los enlaces apuntan a '+esc(e.url_base)+'</p><div style="font-size:14px"><b>Asunto:</b> '+esc(e.asunto)+'</div>'+(e.mensaje?'<div style="font-size:14px;color:var(--suave);white-space:pre-line;margin-top:8px">'+esc(e.mensaje)+'</div>':'')+'</div>';
+  h+='<div class="botonera" style="margin-top:14px"><button class="btn principal" type="button" data-accion="ver-respuestas" data-envio="'+e.id+'">Ver quién ha respondido</button><button class="btn" type="button" data-accion="ver-preguntas" data-envio="'+e.id+'">Ver estadísticas por pregunta</button></div>';
+  if(D.admin){
+    h+='<div class="tarjeta" style="margin-top:14px"><h2>Acciones</h2><p class="ayuda">Solo el administrador ve este bloque.</p><div class="botonera">'+
+      (!e.cerrado&&sinResp?'<button class="btn" type="button" data-accion="recordar" data-envio="'+e.id+'" data-n="'+sinResp+'">Enviar recordatorio a los '+sinResp+' que no han respondido</button>':'')+
+      (!e.cerrado&&sinEnviar?'<button class="btn" type="button" data-accion="reintentar" data-envio="'+e.id+'" data-n="'+sinEnviar+'">Reintentar los '+sinEnviar+' correos sin enviar</button>':'')+
+      (e.cerrado?'<button class="btn" type="button" data-accion="envio-abrir" data-envio="'+e.id+'">Reabrir</button>':'<button class="btn" type="button" data-accion="envio-cerrar" data-envio="'+e.id+'">Cerrar: no admitir más respuestas</button>')+
+      '<button class="btn peligro" type="button" data-accion="envio-borrar" data-envio="'+e.id+'">Borrar el envío</button></div>'+
+      '<div class="botonera" style="margin-top:12px"><label class="campo" style="flex:none">Fecha límite<input type="date" id="fe-limite" value="'+esc(e.limite||"")+'"></label><button class="btn" type="button" data-accion="envio-limite" data-envio="'+e.id+'" style="align-self:flex-end">Cambiar fecha</button></div></div>';
+  }
+  abrirFicha(h);
+}
+
+/* --------------------------------------------------------- administración */
+function vAdmin(){
+  if(!D.admin)return vacio("Entra en el modo administrador con el botón «Administrador» de la cabecera.");
+  var subs=[["nuevo","Nuevo envío",""],["cuestionarios","Cuestionarios",D.cuestionarios.length],["destinatarios","Destinatarios",D.personas.length],["correo","Correo",""]];
+  var h='<div class="subpestanas">'+subs.map(function(s){return '<button type="button" data-accion="sub" data-v="'+s[0]+'" aria-selected="'+(SUB===s[0])+'">'+s[1]+(s[2]!==""?'<span>'+s[2]+'</span>':'')+'</button>'}).join("")+'</div>';
+  return h+(SUB==="nuevo"?vNuevo():SUB==="cuestionarios"?vCuestionarios():SUB==="destinatarios"?vDestinatarios():vCorreo());
+}
+function personasNE(){return D.personas.filter(function(p){return(!NE.emp||p.empresa===NE.emp)&&(!NE.dep||p.departamento===NE.dep)&&(!NE.q||norm([p.nombre,p.email,p.departamento,p.empresa].join(" ")).indexOf(norm(NE.q))>=0)})}
+function nSel(){return D.personas.filter(function(p){return NE.sel[p.email]}).length}
+function opciones(lista,valor,vacia){return(vacia!=null?'<option value="">'+esc(vacia)+'</option>':'')+lista.map(function(x){var v=x.v!=null?x.v:x,t=x.t!=null?x.t:x;return '<option value="'+esc(v)+'"'+(v===valor?" selected":"")+'>'+esc(t)+'</option>'}).join("")}
+function vNuevo(){
+  var avisos='';
+  if(!D.correo.configurado)avisos+='<div class="fuente"><span class="punto error"></span><div><b>El correo no está configurado.</b> Rellena <code>SMTP_SERVIDOR</code> y <code>SMTP_REMITENTE</code> en el servidor (pestaña Correo) antes de hacer un envío.</div></div>';
+  if(!D.cuestionarios.length)return avisos+vacio("Primero necesitas un cuestionario. Ve a <b>Cuestionarios</b> para crear uno o cargar los de ejemplo.");
+  if(!D.personas.length)return avisos+vacio("Primero sube la lista de personas en <b>Destinatarios</b>.");
+  if(!D.cuestionarios.some(function(c){return c.id===NE.cuestionario}))NE.cuestionario=D.cuestionarios[0].id;
+  var c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
+  if(!NE.tocado.titulo)NE.titulo=c.titulo;
+  if(!NE.tocado.asunto)NE.asunto="Cuestionario de ciberseguridad: "+c.titulo;
+  if(!NE.tocado.mensaje)NE.mensaje=c.tipo==="evaluacion"?"Te pedimos unos minutos para responder a este cuestionario. Al terminar verás tus aciertos y la explicación de cada pregunta.":"Te pedimos unos minutos para responder a esta encuesta. No hay respuestas correctas: nos ayuda a saber dónde hace falta más apoyo.";
+  var vis=personasNE(),n=nSel();
+  var h=avisos+tarjeta("1. Qué se envía","El cuestionario se copia en el envío: si luego lo editas, este envío no cambia.",
+    '<div class="campos"><label class="campo ancho">Cuestionario<select id="ne-cuestionario">'+opciones(D.cuestionarios.map(function(x){return{v:x.id,t:x.titulo+" · "+(x.tipo==="evaluacion"?"evaluación":"encuesta")+" · "+x.preguntas.length+" preguntas"}}),NE.cuestionario)+'</select></label>'+
+    '<label class="campo">Nombre del envío (solo lo ves tú)<input type="text" id="ne-titulo" maxlength="160" value="'+esc(NE.titulo)+'"></label>'+
+    '<label class="campo">Fecha límite (opcional)<input type="date" id="ne-limite" value="'+esc(NE.limite)+'"></label>'+
+    '<label class="campo ancho">Asunto del correo<input type="text" id="ne-asunto" maxlength="180" value="'+esc(NE.asunto)+'"></label>'+
+    '<label class="campo ancho">Mensaje del correo<textarea id="ne-mensaje" maxlength="2000">'+esc(NE.mensaje)+'</textarea><small>El correo ya incluye el saludo con el nombre, el botón al cuestionario, la fecha límite y la firma. Escribe <code>{nombre}</code> si quieres repetir el nombre de pila.</small></label></div>');
+  var cols=[
+    {t:"",h:function(p){return '<input type="checkbox" data-sel="'+esc(p.email)+'"'+(NE.sel[p.email]?" checked":"")+' aria-label="Seleccionar a '+esc(p.nombre)+'">'}},
+    {t:"Persona",v:function(p){return p.nombre},h:function(p){return esc(p.nombre)+'<span class="correo">'+esc(p.email)+'</span>'}},
+    {t:"Departamento",v:function(p){return p.departamento||null}},{t:"Empresa",v:function(p){return p.empresa||null}}];
+  h+=tarjeta("2. A quién","Filtra y marca. Lo marcado se conserva aunque cambies el filtro.",
+    '<div class="filtros" style="margin-bottom:12px"><div class="grupo"><label for="ne-emp">Empresa</label><select id="ne-emp">'+opciones(unicos(D.personas.map(function(p){return p.empresa})),NE.emp,"Todas")+'</select></div>'+
+    '<div class="grupo"><label for="ne-dep">Departamento</label><select id="ne-dep">'+opciones(unicos(D.personas.map(function(p){return p.departamento})),NE.dep,"Todos")+'</select></div>'+
+    '<input type="search" id="ne-q" placeholder="Buscar" value="'+esc(NE.q)+'" aria-label="Buscar personas">'+
+    '<button class="btn" type="button" data-accion="ne-marcar">Marcar las '+vis.length+' de la lista</button><button class="btn" type="button" data-accion="ne-desmarcar">Desmarcar todas</button></div>'+
+    '<div class="lista-sel">'+tabla("ne",cols,vis,{tope:2000,orden:{i:1,d:1},vacio:"Nadie coincide con el filtro."})+'</div>');
+  h+='<div class="tarjeta"><div class="botonera"><button class="btn principal" type="button" data-accion="ne-enviar" id="ne-enviar"'+(n&&D.correo.configurado?"":" disabled")+'>Enviar a '+n+' persona'+(n===1?"":"s")+'</button><span class="suave" style="font-size:13.5px">'+(n?"Saldrá un correo por persona desde "+esc(D.correo.remitente||"el remitente configurado")+".":"Marca al menos una persona.")+'</span></div></div>';
+  return h;
+}
+function vCuestionarios(){
+  var usados={};D.envios.forEach(function(e){usados[e.cuestionario.id]=(usados[e.cuestionario.id]||0)+1});
+  var cols=[
+    {t:"Cuestionario",v:function(c){return c.titulo},h:function(c){return '<b>'+esc(c.titulo)+'</b>'}},
+    {t:"Tipo",v:function(c){return c.tipo==="evaluacion"?"Evaluación":"Encuesta"},h:function(c){return c.tipo==="evaluacion"?'<span class="eti oro">Evaluación</span>':'<span class="eti">Encuesta</span>'}},
+    {t:"Preguntas",num:1,v:function(c){return c.preguntas.length}},
+    {t:"Aprobado",num:1,v:function(c){return c.tipo==="evaluacion"?c.aprobado:null},h:function(c){return c.tipo==="evaluacion"?"≥ "+c.aprobado:""}},
+    {t:"Envíos",num:1,v:function(c){return usados[c.id]||0}},
+    {t:"Modificado",v:function(c){return c.modificado},h:function(c){return fFecha(c.modificado)}},
+    {t:"",cls:"acc",h:function(c){return '<button class="btn" type="button" data-accion="c-editar" data-id="'+c.id+'">Editar</button><button class="btn" type="button" data-accion="c-duplicar" data-id="'+c.id+'">Duplicar</button><button class="btn peligro" type="button" data-accion="c-borrar" data-id="'+c.id+'">Borrar</button>'}}];
+  return tarjeta("Cuestionarios","Evaluaciones (con respuesta correcta y nota) y encuestas (sin nota).",tabla("cuest",cols,D.cuestionarios,{vacio:"Todavía no hay cuestionarios. Crea uno o carga los dos de ejemplo para empezar."}),
+    '<button class="btn" type="button" data-accion="c-ejemplos">Cargar ejemplos</button><button class="btn principal" type="button" data-accion="c-nuevo">Nuevo cuestionario</button>');
+}
+function vDestinatarios(){
+  var ps=D.personas.filter(function(p){return coincide("dest",[p.nombre,p.email,p.departamento,p.empresa])});
+  var cols=[
+    {t:"Persona",v:function(p){return p.nombre}},{t:"Correo",v:function(p){return p.email},h:function(p){return '<span style="font-family:var(--mono);font-size:12.5px">'+esc(p.email)+'</span>'}},
+    {t:"Departamento",v:function(p){return p.departamento||null}},{t:"Empresa",v:function(p){return p.empresa||null}},
+    {t:"",cls:"acc",h:function(p){return '<button class="btn peligro" type="button" data-accion="p-borrar" data-email="'+esc(p.email)+'">Quitar</button>'}}];
+  var h=tarjeta("Subir la lista en CSV","Columnas: <code style=\"font-family:var(--mono);color:var(--oro2)\">correo;nombre;departamento;empresa</code>. Vale el CSV de Excel (separado por punto y coma) o el de Entra ID; solo el correo es obligatorio.",
+    '<div class="subida"><label>Fichero CSV<input type="file" id="p-fichero" accept=".csv,.txt,text/csv"></label>'+
+    '<label class="marca-c" style="flex-direction:row;align-items:center"><input type="checkbox" id="p-reemplazar"> Sustituir la lista actual (si no, se añaden y actualizan)</label>'+
+    '<button class="btn principal" type="button" data-accion="p-subir">Subir</button><button class="btn" type="button" data-accion="p-plantilla">Descargar plantilla</button></div>');
+  h+=tarjeta("Destinatarios",D.personas.length+" personas en la lista. Quitar a alguien no cambia los envíos ya hechos.",tabla("dest",cols,ps,{orden:{i:0,d:1},tope:1000,vacio:D.personas.length?"Nadie coincide con la búsqueda.":"La lista está vacía. Sube un CSV."}),
+    buscador("dest","Buscar")+(D.personas.length?btnCsv("dest","destinatarios")+'<button class="btn peligro" type="button" data-accion="p-vaciar">Vaciar la lista</button>':''));
+  return h;
+}
+function vCorreo(){
+  var c=D.correo,seg={auto:"automática (STARTTLS si el servidor lo ofrece)",starttls:"STARTTLS obligatorio",ssl:"SSL/TLS directo",ninguna:"sin cifrado"}[c.seguridad]||c.seguridad;
+  var h='<div class="fuente"><span class="punto '+(c.configurado?"ok":"error")+'"></span><div>'+(D.demo?"<b>Modo de datos simulados:</b> no se envía ningún correo.":c.configurado?'<b>Correo configurado.</b> Servidor '+esc(c.servidor)+':'+c.puerto+', seguridad '+esc(seg)+', remitente '+esc(c.remitente)+'.':'<b>Correo sin configurar.</b> Faltan <code>SMTP_SERVIDOR</code> y <code>SMTP_REMITENTE</code>.')+'</div></div>';
+  h+=tarjeta("Correo de prueba","Comprueba que el servidor de correo acepta los envíos y cómo se ve el mensaje en Outlook.",
+    '<div class="subida"><label>Enviar a<input type="email" id="cp-para" placeholder="tu.correo@empresa.es" style="min-width:260px"></label><button class="btn principal" type="button" data-accion="cp-enviar"'+(c.configurado?"":" disabled")+'>Enviar prueba</button></div>');
+  h+=tarjeta("Cómo se configura","Los datos del correo viven en el servidor, no en el panel.",
+    '<ol class="pasos"><li>Edita <code>/etc/dashboard-cuestionarios.env</code> y rellena <code>SMTP_SERVIDOR</code>, <code>SMTP_PUERTO</code> y <code>SMTP_REMITENTE</code>. Si el servidor de correo pide usuario, también <code>SMTP_USUARIO</code> y <code>SMTP_CLAVE</code>.</li>'+
+    '<li>En <code>config.json</code>, pon en <code>url_base</code> la dirección con la que la plantilla llega a este servidor, por ejemplo <code>http://srvmonitoring03:8092</code>. Ahora mismo los enlaces saldrían con <b>'+esc(D.url_base||location.origin)+'</b>'+(D.url_base?"":" (la dirección desde la que tú estás entrando)")+'.</li>'+
+    '<li>Reinicia: <code>sudo systemctl restart dashboard-cuestionarios</code> y envía un correo de prueba.</li></ol>');
+  return h;
+}
+
+/* ----------------------------------------------------- editor de cuestionario */
+function nuevoCuestionario(){return{titulo:"",descripcion:"",tipo:"evaluacion",aprobado:D.aprobado,mostrar_resultado:true,barajar:true,preguntas:[nuevaPregunta()]}}
+function nuevaPregunta(){return{texto:"",tipo:"unica",opciones:["",""],correctas:[],explicacion:"",min:"Nada",max:"Mucho"}}
+function pintarEditor(){
+  var c=ED,ev=c.tipo==="evaluacion";
+  var h='<div class="ficha-cab"><div><h2>'+(c.id?"Editar cuestionario":"Nuevo cuestionario")+'</h2><div class="sub">Los envíos ya hechos conservan su propia copia y no cambian.</div></div><button class="btn" type="button" data-accion="ed-cancelar">Cancelar</button></div>';
+  h+='<div class="campos"><label class="campo ancho">Título<input type="text" data-ed="titulo" maxlength="160" value="'+esc(c.titulo)+'"></label>'+
+    '<label class="campo ancho">Introducción (se muestra antes de las preguntas)<textarea data-ed="descripcion" maxlength="1200">'+esc(c.descripcion||"")+'</textarea></label>'+
+    '<label class="campo">Tipo<select data-ed="tipo"><option value="evaluacion"'+(ev?" selected":"")+'>Evaluación: hay respuestas correctas y nota</option><option value="encuesta"'+(ev?"":" selected")+'>Encuesta: sin respuestas correctas</option></select></label>'+
+    (ev?'<label class="campo">Nota para aprobar (0 a 100)<input type="number" data-ed="aprobado" min="0" max="100" value="'+esc(c.aprobado)+'"></label>':'')+'</div>';
+  if(ev)h+='<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><label class="marca-c"><input type="checkbox" data-ed="mostrar_resultado"'+(c.mostrar_resultado!==false?" checked":"")+'> Al terminar, enseñar a la persona sus aciertos y las explicaciones</label>'+
+    '<label class="marca-c"><input type="checkbox" data-ed="barajar"'+(c.barajar!==false?" checked":"")+'> Mostrar las opciones en orden distinto a cada persona (desmárcalo si usas «todas las anteriores»)</label></div>';
+  c.preguntas.forEach(function(p,i){
+    h+='<div class="tarjeta ed-p" style="margin-top:14px"><div class="ed-cab"><b>PREGUNTA '+(i+1)+'</b><div class="botonera"><select data-edp="tipo" data-i="'+i+'" aria-label="Tipo de pregunta">'+opciones([{v:"unica",t:"Una respuesta"},{v:"multiple",t:"Varias respuestas"},{v:"escala",t:"Escala del 1 al 5"},{v:"texto",t:"Texto libre"}],p.tipo)+'</select>'+
+      '<button class="btn" type="button" data-accion="ed-subir" data-i="'+i+'"'+(i?"":" disabled")+' aria-label="Subir pregunta">↑</button><button class="btn" type="button" data-accion="ed-bajar" data-i="'+i+'"'+(i<c.preguntas.length-1?"":" disabled")+' aria-label="Bajar pregunta">↓</button><button class="btn peligro" type="button" data-accion="ed-quitar" data-i="'+i+'"'+(c.preguntas.length>1?"":" disabled")+'>Quitar</button></div></div>'+
+      '<label class="campo">Enunciado<textarea data-edp="texto" data-i="'+i+'" maxlength="600" style="min-height:60px">'+esc(p.texto)+'</textarea></label>';
+    if(p.tipo==="unica"||p.tipo==="multiple"){
+      if(ev)h+='<div class="ed-nota">Marca a la izquierda la'+(p.tipo==="multiple"?"s":"")+' respuesta'+(p.tipo==="multiple"?"s":"")+' correcta'+(p.tipo==="multiple"?"s":"")+'.</div>';
+      (p.opciones||[]).forEach(function(o,j){h+='<div class="ed-op">'+(ev?'<input type="'+(p.tipo==="unica"?"radio":"checkbox")+'" name="ed-c-'+i+'" data-edc="1" data-i="'+i+'" data-j="'+j+'"'+((p.correctas||[]).indexOf(j)>=0?" checked":"")+' aria-label="Opción '+(j+1)+' correcta">':'')+'<input type="text" data-edo="1" data-i="'+i+'" data-j="'+j+'" maxlength="300" value="'+esc(o)+'" placeholder="Opción '+(j+1)+'"><button class="btn" type="button" data-accion="ed-op-quitar" data-i="'+i+'" data-j="'+j+'"'+(p.opciones.length>2?"":" disabled")+' aria-label="Quitar opción">✕</button></div>'});
+      h+='<div><button class="btn" type="button" data-accion="ed-op-mas" data-i="'+i+'"'+(p.opciones.length<12?"":" disabled")+'>Añadir opción</button></div>';
+      if(ev)h+='<label class="campo">Explicación (se muestra al terminar)<textarea data-edp="explicacion" data-i="'+i+'" maxlength="800" style="min-height:60px">'+esc(p.explicacion||"")+'</textarea></label>';
+    }else if(p.tipo==="escala"){
+      h+='<div class="campos"><label class="campo">Qué significa 1<input type="text" data-edp="min" data-i="'+i+'" maxlength="60" value="'+esc(p.min||"")+'"></label><label class="campo">Qué significa 5<input type="text" data-edp="max" data-i="'+i+'" maxlength="60" value="'+esc(p.max||"")+'"></label></div>'+(ev?'<div class="ed-nota">Las preguntas de escala no puntúan.</div>':'');
+    }else h+='<div class="ed-nota">La persona escribe lo que quiera; es opcional'+(ev?" y no puntúa":"")+'.</div>';
+    h+='</div>';
+  });
+  h+='<div class="botonera" style="margin-top:14px;justify-content:space-between"><button class="btn" type="button" data-accion="ed-mas"'+(c.preguntas.length<60?"":" disabled")+'>Añadir pregunta</button><div class="botonera"><span id="ed-msg" role="alert" style="color:var(--error);font-size:13.5px"></span><button class="btn" type="button" data-accion="ed-cancelar">Cancelar</button><button class="btn principal" type="button" data-accion="ed-guardar">Guardar cuestionario</button></div></div>';
+  var caja=$("dlg-editor"),arriba=caja.scrollTop;$("editor").innerHTML=h;if(!caja.open)caja.showModal();caja.scrollTop=arriba;
+}
+$("editor").addEventListener("input",function(e){
+  var t=e.target,i=+t.dataset.i,j=+t.dataset.j;if(!ED)return;
+  if(t.dataset.ed){var k=t.dataset.ed;if(t.type==="checkbox")ED[k]=t.checked;else if(k!=="tipo")ED[k]=t.value}
+  else if(t.dataset.edo)ED.preguntas[i].opciones[j]=t.value;
+  else if(t.dataset.edp&&t.dataset.edp!=="tipo")ED.preguntas[i][t.dataset.edp]=t.value;
+});
+$("editor").addEventListener("change",function(e){
+  var t=e.target,i=+t.dataset.i,j=+t.dataset.j;if(!ED)return;
+  if(t.dataset.ed==="tipo"){ED.tipo=t.value;pintarEditor()}
+  else if(t.dataset.edp==="tipo"){var p=ED.preguntas[i];p.tipo=t.value;if(!p.opciones||p.opciones.length<2)p.opciones=["",""];if(p.tipo==="unica")p.correctas=(p.correctas||[]).slice(0,1);pintarEditor()}
+  else if(t.dataset.edc){var q=ED.preguntas[i];if(q.tipo==="unica")q.correctas=[j];else{q.correctas=(q.correctas||[]).filter(function(x){return x!==j});if(t.checked)q.correctas.push(j)}}
+});
+$("dlg-editor").addEventListener("cancel",function(e){e.preventDefault()});
+
+/* ------------------------------------------------------------ servidor */
+function aviso(texto,mal){var m=$("msg");m.textContent=texto;m.className=mal?"mal":"";m.hidden=false;clearTimeout(aviso.t);aviso.t=setTimeout(function(){m.hidden=true},mal?9000:5000)}
+function api(ruta,cuerpo){
+  return fetch(ruta,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(cuerpo||{})}).then(function(r){return r.json().then(function(j){j._codigo=r.status;return j})}).then(function(j){
+    if(j._codigo===403&&j.admin===false){D.admin=false;pintar();abrirAdmin("La sesión de administrador ha caducado. Vuelve a entrar.")}
+    return j;
+  }).catch(function(e){return{ok:false,mensaje:"No se pudo conectar con el servidor ("+e.message+")."}});
+}
+function accion(ruta,cuerpo,despues){return api(ruta,cuerpo).then(function(j){aviso(j.mensaje||(j.ok?"Hecho.":"No se pudo completar."),!j.ok);if(j.ok)return cargar().then(function(){if(despues)despues(j)});})}
+function confirmar(titulo,texto,boton,fn,peligro){$("conf-titulo").textContent=titulo;$("conf-texto").textContent=texto;var si=$("conf-si");si.textContent=boton;si.className="btn "+(peligro?"peligro":"principal");confirmar.fn=fn;$("dlg-conf").showModal()}
+$("conf-no").addEventListener("click",function(){$("dlg-conf").close()});
+$("conf-si").addEventListener("click",function(){$("dlg-conf").close();if(confirmar.fn)confirmar.fn()});
+
+function abrirAdmin(texto){$("adm-ayuda").textContent=texto||"Hace falta para crear cuestionarios, subir destinatarios y hacer envíos.";$("adm-msg").textContent="";$("adm-clave").value="";if(!$("dlg-admin").open)$("dlg-admin").showModal();$("adm-clave").focus()}
+$("adm-cancelar").addEventListener("click",function(){$("dlg-admin").close()});
+$("f-admin").addEventListener("submit",function(e){e.preventDefault();api("api/admin/entrar",{clave:$("adm-clave").value}).then(function(j){if(j.ok){$("dlg-admin").close();aviso("Modo administrador activado.");cargar()}else $("adm-msg").textContent=j.mensaje||"No se pudo entrar."})});
+$("btn-admin").addEventListener("click",function(){if(D&&D.admin){if(D.demo)return;api("api/admin/salir",{}).then(function(){if(TAB==="admin")TAB="resumen";aviso("Has salido del modo administrador.");cargar()})}else abrirAdmin()});
+
+function envioPorId(id){return D.envios.filter(function(e){return e.id===id})[0]}
+function leerFichero(f){return f.arrayBuffer().then(function(b){try{return new TextDecoder("utf-8",{fatal:true}).decode(b)}catch(e){return new TextDecoder("windows-1252").decode(b)}})}
+
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest("[data-accion]");if(!b||b.disabled)return;
+  if(b.dataset.accion==="fila"&&ev.target.closest("button,input,a,select"))return;
+  var a=b.dataset.accion,d=b.dataset,e;
+  switch(a){
+    case "ordenar":var o=ORD[d.tabla],i=+d.i;ORD[d.tabla]=o&&o.i===i?{i:i,d:-o.d}:{i:i,d:1};pintarTab();break;
+    case "fila":var t=TABLAS[d.tabla],r=t.datos[+d.n];if(t.clic==="envio")fichaEnvio(r);else if(t.clic==="respuesta")fichaRespuesta(r);else if(t.clic==="persona")fichaPersona(r);break;
+    case "csv":exportar(d.tabla,d.nombre);break;
+    case "fest":FEST=d.v;pintarTab();break;
+    case "sub":SUB=d.v;pintarTab();break;
+    case "cerrar-ficha":$("ficha").close();break;
+    case "ver-respuestas":case "ver-preguntas":$("ficha").close();F.envio=d.envio;FEST="";irA(a==="ver-respuestas"?"respuestas":"preguntas");break;
+    case "recordar":confirmar("Enviar recordatorio","Se enviará un correo de recordatorio a "+d.n+" persona(s) que recibieron el cuestionario y no han respondido.","Enviar recordatorio",function(){accion("api/envio/reenviar",{id:d.envio,a:"sin_responder"},function(){fichaEnvio(envioPorId(d.envio))})});break;
+    case "reintentar":accion("api/envio/reenviar",{id:d.envio,a:"pendientes"},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "reenviar-uno":accion("api/envio/reenviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
+    case "envio-cerrar":accion("api/envio/cambiar",{id:d.envio,accion:"cerrar"},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "envio-abrir":accion("api/envio/cambiar",{id:d.envio,accion:"abrir"},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "envio-limite":accion("api/envio/cambiar",{id:d.envio,accion:"limite",limite:$("fe-limite").value},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "envio-borrar":e=envioPorId(d.envio);confirmar("Borrar el envío","Se borrará «"+e.titulo+"» con todas sus respuestas y sus enlaces dejarán de funcionar.\nNo se puede deshacer.","Borrar",function(){accion("api/envio/cambiar",{id:d.envio,accion:"borrar"},function(){$("ficha").close();if(F.envio===d.envio)F.envio=""; pintar()})},true);break;
+    case "ne-marcar":personasNE().forEach(function(p){NE.sel[p.email]=true});pintarTab();break;
+    case "ne-desmarcar":NE.sel={};pintarTab();break;
+    case "ne-enviar":var n=nSel(),c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
+      confirmar("Enviar el cuestionario","Se enviará «"+c.titulo+"» por correo a "+n+" persona"+(n===1?"":"s")+".\nAsunto: "+NE.asunto+(NE.limite?"\nFecha límite: "+fDia(NE.limite):"\nSin fecha límite"),"Enviar ahora",function(){
+        accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
+    case "c-nuevo":ED=nuevoCuestionario();pintarEditor();break;
+    case "c-editar":ED=JSON.parse(JSON.stringify(D.cuestionarios.filter(function(x){return x.id===d.id})[0]));ED.preguntas.forEach(function(p){if(p.tipo==="unica"||p.tipo==="multiple")p.correctas=p.correctas||[]});pintarEditor();break;
+    case "c-duplicar":accion("api/cuestionario/duplicar",{id:d.id});break;
+    case "c-ejemplos":accion("api/cuestionario/ejemplos",{});break;
+    case "c-borrar":e=D.cuestionarios.filter(function(x){return x.id===d.id})[0];confirmar("Borrar el cuestionario","Se borrará «"+e.titulo+"». Los envíos ya hechos conservan su copia y sus respuestas.","Borrar",function(){accion("api/cuestionario/borrar",{id:d.id})},true);break;
+    case "ed-cancelar":ED=null;$("dlg-editor").close();break;
+    case "ed-mas":ED.preguntas.push(nuevaPregunta());pintarEditor();$("dlg-editor").scrollTop=1e6;break;
+    case "ed-quitar":ED.preguntas.splice(+d.i,1);pintarEditor();break;
+    case "ed-subir":case "ed-bajar":var k=+d.i,m=a==="ed-subir"?k-1:k+1,x=ED.preguntas[k];ED.preguntas[k]=ED.preguntas[m];ED.preguntas[m]=x;pintarEditor();break;
+    case "ed-op-mas":ED.preguntas[+d.i].opciones.push("");pintarEditor();break;
+    case "ed-op-quitar":var p=ED.preguntas[+d.i],j=+d.j;p.opciones.splice(j,1);p.correctas=(p.correctas||[]).filter(function(x){return x!==j}).map(function(x){return x>j?x-1:x});pintarEditor();break;
+    case "ed-guardar":b.disabled=true;api("api/cuestionario/guardar",{cuestionario:ED}).then(function(j){b.disabled=false;if(!j.ok){$("ed-msg").textContent=j.mensaje||"No se pudo guardar.";return}ED=null;$("dlg-editor").close();aviso(j.mensaje);cargar()});break;
+    case "p-subir":var f=$("p-fichero").files[0];if(!f){aviso("Elige primero un fichero CSV.",true);break}if(f.size>3e6){aviso("El fichero es demasiado grande.",true);break}
+      var reemplazar=$("p-reemplazar").checked,subir=function(){leerFichero(f).then(function(txt){accion("api/personas/subir",{csv:txt,reemplazar:reemplazar})})};
+      if(reemplazar&&D.personas.length)confirmar("Sustituir la lista","Las "+D.personas.length+" personas actuales se sustituirán por las del fichero. Los envíos ya hechos no cambian.","Sustituir",subir);else subir();break;
+    case "p-plantilla":descargar("destinatarios-plantilla.csv","﻿correo;nombre;departamento;empresa\r\nnombre.apellido@empresa.es;Nombre Apellido;Administración;Empresa\r\n","text/csv;charset=utf-8");break;
+    case "p-borrar":accion("api/personas/borrar",{emails:[d.email]});break;
+    case "p-vaciar":confirmar("Vaciar la lista","Se quitarán las "+D.personas.length+" personas de la lista de destinatarios. Los envíos ya hechos no cambian.","Vaciar",function(){accion("api/personas/borrar",{emails:"todas"})},true);break;
+    case "cp-enviar":b.disabled=true;b.textContent="Enviando…";api("api/correo/prueba",{para:$("cp-para").value}).then(function(j){b.disabled=false;b.textContent="Enviar prueba";aviso(j.mensaje,!j.ok)});break;
+  }
+});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.matches&&e.target.matches("tr.clic"))e.target.click()});
+$("contenido").addEventListener("input",function(e){
+  var t=e.target;
+  if(t.dataset.busca){BUSCA[t.dataset.busca]=t.value;clearTimeout(pintarTab.t);pintarTab.t=setTimeout(function(){pintarTab(t.dataset.busca)},220);return}
+  if(t.id==="ne-q"){NE.q=t.value;clearTimeout(pintarTab.t);pintarTab.t=setTimeout(function(){pintarTab("ne-q")},220);return}
+  if(t.id==="ne-titulo"||t.id==="ne-asunto"||t.id==="ne-mensaje"){var k=t.id.slice(3);NE[k]=t.value;NE.tocado[k]=true}
+});
+$("contenido").addEventListener("change",function(e){
+  var t=e.target;
+  if(t.dataset.sel){if(t.checked)NE.sel[t.dataset.sel]=true;else delete NE.sel[t.dataset.sel];var n=nSel(),b=$("ne-enviar");b.textContent="Enviar a "+n+" persona"+(n===1?"":"s");b.disabled=!(n&&D.correo.configurado);return}
+  if(t.id==="ne-cuestionario"){NE.cuestionario=t.value;pintarTab()}
+  else if(t.id==="ne-limite")NE.limite=t.value;
+  else if(t.id==="ne-emp"){NE.emp=t.value;pintarTab()}
+  else if(t.id==="ne-dep"){NE.dep=t.value;pintarTab()}
+});
+
+/* ------------------------------------------------------------- pintar */
+var VISTAS={resumen:vResumen,envios:vEnvios,respuestas:vRespuestas,preguntas:vPreguntas,departamentos:vDepartamentos,personas:vPersonas,admin:vAdmin};
+function irA(tab){TAB=tab;try{history.replaceState(null,"","#"+tab)}catch(e){}pintar()}
+function pintarTab(foco){
+  [].forEach.call($("pestanas").children,function(b){b.setAttribute("aria-selected",b.dataset.tab===TAB)});
+  $("filtros").hidden=TAB==="admin";
+  if(!D){$("contenido").innerHTML=vacio("Cargando…");return}
+  $("contenido").innerHTML=VISTAS[TAB]();
+  if(foco){var c=$(foco)||document.querySelector('[data-busca="'+foco+'"]');if(c){c.focus();var l=c.value.length;try{c.setSelectionRange(l,l)}catch(e){}}}
+}
+function pintar(){
+  if(!D)return pintarTab();
+  $("chip-demo").hidden=!D.demo;$("chip-fecha").textContent="Datos de las "+D.generado.slice(11,16);$("servidor").textContent=D.servidor||"";
+  var ba=$("btn-admin");ba.hidden=!D.admin_activo||D.demo;ba.textContent=D.admin?"Salir de administrador":"Administrador";ba.classList.toggle("admin",!!D.admin);
+  $("tab-admin").hidden=!D.admin;if(TAB==="admin"&&!D.admin)TAB="resumen";
+  if(F.envio&&!envioPorId(F.envio))F.envio="";
+  var todas=[];D.envios.forEach(function(e){e.destinatarios.forEach(function(d){todas.push(d)})});
+  $("f-envio").innerHTML=opciones(D.envios.map(function(e){return{v:e.id,t:e.titulo}}),F.envio,"Todos");
+  $("f-empresa").innerHTML=opciones(unicos(todas.map(function(d){return d.empresa})),F.empresa,"Todas");
+  $("f-dep").innerHTML=opciones(unicos(todas.map(function(d){return d.departamento})),F.dep,"Todos");
+  $("pie").textContent=(D.organizacion?D.organizacion+" · ":"")+"Cuestionarios de ciberseguridad · Datos personales: acceso restringido";
+  pintarTab();
+}
+["envio","empresa","dep"].forEach(function(k){$("f-"+k).addEventListener("change",function(){F[k]=this.value;pintarTab()})});
+$("pestanas").addEventListener("click",function(e){var b=e.target.closest("button[data-tab]");if(b)irA(b.dataset.tab)});
+
+function cargar(silencio){
+  return fetch("api/datos",{cache:"no-store"}).then(function(r){return r.json().then(function(j){j._codigo=r.status;return j})}).then(function(j){
+    if(j.entrar){D=null;$("contenido").innerHTML=vacio("Los resultados solo se ven tras entrar como administrador.");$("btn-admin").hidden=false;$("chip-fecha").textContent="Acceso restringido";if(!$("dlg-admin").open)abrirAdmin("Escribe la contraseña de administrador para ver los resultados.");return}
+    if(!j.envios)throw new Error("respuesta vacía");
+    D=j;$("error").style.display="none";
+    var ocupado=$("dlg-editor").open||$("dlg-conf").open||(silencio&&(TAB==="admin"||$("ficha").open||document.activeElement&&document.activeElement.matches("input[type=search]")));
+    if(!ocupado)pintar();
+    var cola=D.envios.some(function(e){return e.destinatarios.some(function(d){return d.cola})});
+    clearTimeout(sondeo);if(cola)sondeo=setTimeout(function(){cargar(true)},3000);
+  }).catch(function(e){$("error").style.display="block";$("error").textContent="No se pudieron cargar los datos ("+e.message+"). Comprueba que el servicio está en marcha."});
+}
+$("btn").addEventListener("click",function(){var b=this;b.disabled=true;cargar().then(function(){b.disabled=false})});
+
+function tema(t){document.documentElement.setAttribute("data-tema",t);$("btn-tema").textContent=t==="claro"?"Tema oscuro":"Tema claro";try{localStorage.setItem("dash-cuest-tema",t)}catch(e){}}
+$("btn-tema").addEventListener("click",function(){tema(document.documentElement.getAttribute("data-tema")==="claro"?"oscuro":"claro")});
+try{if(localStorage.getItem("dash-cuest-tema")==="claro")tema("claro")}catch(e){}
+/* mismo formato que el resto de dashboards de SGP */
+var DIAS_SEMANA=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"],MESES_ES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function fmtReloj(d){return DIAS_SEMANA[d.getDay()]+", "+d.getDate()+" de "+MESES_ES[d.getMonth()]+" de "+d.getFullYear()+", "+p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds())}
+function escalar(){var z=Math.min(innerWidth/1520,innerHeight/850,2);z=z<1.08?1:Math.round(z*100)/100;if(z===Z)return;Z=z;document.body.style.zoom=z===1?"":z;document.documentElement.style.setProperty("--z",z)}
+escalar();window.addEventListener("resize",function(){clearTimeout(escalar.t);escalar.t=setTimeout(escalar,180)});
+function reloj(){$("clock").textContent=fmtReloj(new Date())}
+reloj();setInterval(reloj,1000);
+var h0=(location.hash||"").slice(1);if(VISTAS[h0])TAB=h0;
+pintarTab();cargar();setInterval(function(){cargar(true)},60*1000);
+})();
+</script>
+</body>
+</html>

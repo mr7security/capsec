@@ -1,0 +1,15 @@
+{
+  "puerto": 8092,
+  "escucha": "0.0.0.0",
+  "organizacion": "SGP",
+  "url_base": "http://srvmonitoring03:8092",
+  "nombre_servidor": "",
+  "aprobado": 70,
+  "pausa_envio_segundos": 1,
+  "firma": "Seguridad de la Información",
+  "lema": "La defensa empieza y termina en cada uno de nosotros",
+  "contacto": "cau@serviplana.es",
+  "empresas": {
+    "ejemplo.es": "Empresa de ejemplo"
+  }
+}

@@ -1,0 +1,185 @@
+[
+  {
+    "titulo": "Correo, enlaces y contraseñas",
+    "descripcion": "Diez preguntas cortas sobre situaciones del día a día. Te llevará unos cinco minutos. Al terminar verás tus aciertos y la explicación de cada pregunta.",
+    "tipo": "evaluacion",
+    "aprobado": 70,
+    "mostrar_resultado": true,
+    "preguntas": [
+      {
+        "texto": "Recibes un correo de «Microsoft 365» que dice que tu buzón está lleno y que pulses un botón para ampliarlo. ¿Qué es lo primero que miras?",
+        "tipo": "unica",
+        "opciones": [
+          "La dirección real del remitente y a dónde lleva el enlace antes de pulsar",
+          "Si el correo lleva el logotipo de Microsoft",
+          "Si está bien escrito y sin faltas",
+          "Si ha llegado a la bandeja de entrada y no a correo no deseado"
+        ],
+        "correctas": [0],
+        "explicacion": "Los logotipos y la buena redacción se copian con facilidad. Lo que delata un correo falso es la dirección del remitente y el destino del enlace: pasa el ratón por encima sin pulsar y lee la dirección completa."
+      },
+      {
+        "texto": "¿Cuál de estas direcciones pertenece de verdad a Microsoft?",
+        "tipo": "unica",
+        "opciones": [
+          "https://login.microsoftonline.com/",
+          "https://login.microsoftonline.com.acceso-seguro.net/",
+          "https://microsoft-login.com/",
+          "https://login.rnicrosoft.com/"
+        ],
+        "correctas": [0],
+        "explicacion": "El dominio real es lo que queda justo antes de la primera barra: en la segunda dirección es acceso-seguro.net. En la última, «rn» imita a la «m»."
+      },
+      {
+        "texto": "Un proveedor habitual te escribe para avisar de que ha cambiado de cuenta bancaria y pide que la próxima factura se pague en la nueva. ¿Qué haces?",
+        "tipo": "unica",
+        "opciones": [
+          "Llamo al proveedor a un teléfono que ya tenía, no al que viene en el correo, para confirmarlo",
+          "Respondo al mismo correo pidiendo confirmación",
+          "Actualizo la cuenta: el correo viene de su dirección de siempre",
+          "Espero a que insistan para ver si va en serio"
+        ],
+        "correctas": [0],
+        "explicacion": "Es el fraude más habitual con pagos. El buzón del proveedor puede estar comprometido, así que responder al correo no sirve: hay que confirmar por otro canal que ya conocieras."
+      },
+      {
+        "texto": "Te llega al móvil un SMS de una empresa de mensajería: «Tu paquete está retenido, paga 1,99 € de aduana» y un enlace. No esperas ningún paquete. ¿Qué haces?",
+        "tipo": "unica",
+        "opciones": [
+          "No pulso el enlace y borro el mensaje",
+          "Pulso para ver de qué paquete se trata",
+          "Pago: es poco dinero y así salgo de dudas",
+          "Respondo al SMS preguntando"
+        ],
+        "correctas": [0],
+        "explicacion": "El importe pequeño es el anzuelo: lo que buscan son los datos de la tarjeta. Si de verdad esperas un paquete, entra tú en la web de la empresa de mensajería."
+      },
+      {
+        "texto": "¿Cuál de estas contraseñas es la más segura?",
+        "tipo": "unica",
+        "opciones": [
+          "Una frase larga que solo tú conoces, como «MiGataDuermeEnLaTerraza-2019»",
+          "Castellon2026!",
+          "El nombre de la empresa seguido de 123",
+          "P@ssw0rd"
+        ],
+        "correctas": [0],
+        "explicacion": "La longitud es lo que más protege. Las sustituciones típicas (@ por a, 0 por o) y los datos fáciles de adivinar (ciudad, año, empresa) son lo primero que se prueba."
+      },
+      {
+        "texto": "Usas la misma contraseña en el correo de la empresa y en una tienda en internet. ¿Cuál es el riesgo?",
+        "tipo": "unica",
+        "opciones": [
+          "Si roban los datos de la tienda, prueban esa contraseña en mi correo de empresa",
+          "Ninguno si la contraseña es larga",
+          "Solo que se me olvide",
+          "Que la tienda me envíe publicidad"
+        ],
+        "correctas": [0],
+        "explicacion": "Las contraseñas robadas en una web se prueban de forma automática en otros servicios. Una contraseña distinta por sitio evita que un robo arrastre a los demás."
+      },
+      {
+        "texto": "Te levantas del puesto para ir a una reunión de diez minutos. ¿Qué haces con el ordenador?",
+        "tipo": "unica",
+        "opciones": [
+          "Lo bloqueo con Windows + L",
+          "Apago la pantalla",
+          "Nada, vuelvo enseguida",
+          "Cierro el correo"
+        ],
+        "correctas": [0],
+        "explicacion": "Un equipo desbloqueado da acceso a todo lo que tú puedes ver y hacer. Windows + L lo bloquea en un segundo."
+      },
+      {
+        "texto": "Encuentras una memoria USB en el aparcamiento de la empresa. ¿Qué haces?",
+        "tipo": "unica",
+        "opciones": [
+          "La entrego a Informática sin conectarla",
+          "La conecto para ver de quién es y devolvérsela",
+          "La conecto en un equipo viejo que no use nadie",
+          "La dejo en recepción"
+        ],
+        "correctas": [0],
+        "explicacion": "Dejar memorias USB preparadas es una técnica conocida para entrar en una empresa: basta con conectarlas. Informática puede revisarla de forma segura."
+      },
+      {
+        "texto": "¿En cuáles de estos casos debes avisar a Informática? Marca todas las que correspondan.",
+        "tipo": "multiple",
+        "opciones": [
+          "He pulsado un enlace que ahora me parece sospechoso",
+          "He escrito mi contraseña en una página que no era la real",
+          "He recibido un correo raro, aunque no he pulsado nada",
+          "Me ha llegado publicidad de una tienda en la que compré"
+        ],
+        "correctas": [0, 1, 2],
+        "explicacion": "Avisar pronto es lo que más reduce el daño, y nadie va a reprocharte un clic. También ayuda avisar de los correos sospechosos que no has abierto: puede que le hayan llegado a más personas."
+      },
+      {
+        "texto": "Recibes en el móvil un aviso para aprobar un inicio de sesión que tú no has hecho. ¿Qué haces?",
+        "tipo": "unica",
+        "opciones": [
+          "Lo rechazo y aviso a Informática: alguien tiene mi contraseña",
+          "Lo apruebo para que deje de salir",
+          "Lo ignoro, será un error",
+          "Lo apruebo si es en horario de trabajo"
+        ],
+        "correctas": [0],
+        "explicacion": "Ese aviso solo aparece después de que alguien haya escrito tu contraseña correcta. Rechazarlo lo frena, pero hay que cambiar la contraseña cuanto antes."
+      }
+    ]
+  },
+  {
+    "titulo": "Hábitos de seguridad en el puesto",
+    "descripcion": "Encuesta breve para conocer cómo trabajamos y dónde necesitamos más apoyo. No hay respuestas correctas ni nota: responde lo que haces de verdad.",
+    "tipo": "encuesta",
+    "mostrar_resultado": false,
+    "preguntas": [
+      {
+        "texto": "¿Con qué frecuencia bloqueas el ordenador cuando te levantas del puesto?",
+        "tipo": "unica",
+        "opciones": ["Siempre", "Casi siempre", "A veces", "Nunca"]
+      },
+      {
+        "texto": "¿Cómo recuerdas tus contraseñas de trabajo?",
+        "tipo": "unica",
+        "opciones": [
+          "Con un gestor de contraseñas",
+          "De memoria: uso pocas y parecidas",
+          "Las apunto en papel o en un fichero",
+          "Las guarda el navegador"
+        ]
+      },
+      {
+        "texto": "¿Qué dispositivos usas para trabajar? Marca todos los que correspondan.",
+        "tipo": "multiple",
+        "opciones": [
+          "Ordenador de la empresa",
+          "Móvil de la empresa",
+          "Móvil personal",
+          "Ordenador personal",
+          "Tableta"
+        ]
+      },
+      {
+        "texto": "En el último mes, ¿has recibido algún correo o mensaje que te pareciera sospechoso?",
+        "tipo": "unica",
+        "opciones": ["Sí, y avisé a Informática", "Sí, pero lo borré sin avisar", "No", "No sabría distinguirlo"]
+      },
+      {
+        "texto": "¿Sabes a quién avisar si crees que has caído en un engaño?",
+        "tipo": "unica",
+        "opciones": ["Sí, lo tengo claro", "Más o menos", "No"]
+      },
+      {
+        "texto": "¿Cómo de preparado te sientes para reconocer un correo fraudulento?",
+        "tipo": "escala",
+        "min": "Nada preparado",
+        "max": "Muy preparado"
+      },
+      {
+        "texto": "¿Qué te ayudaría a trabajar con más seguridad?",
+        "tipo": "texto"
+      }
+    ]
+  }
+]

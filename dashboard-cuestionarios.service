@@ -1,0 +1,27 @@
+[Unit]
+Description=Dashboard de cuestionarios de ciberseguridad (SGP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dashboard-cuestionarios
+Group=dashboard-cuestionarios
+WorkingDirectory=/opt/dashboard-cuestionarios
+EnvironmentFile=-/etc/dashboard-cuestionarios.env
+ExecStart=/usr/bin/python3 /opt/dashboard-cuestionarios/proxy.py
+Restart=on-failure
+RestartSec=10
+
+# Endurecimiento
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/dashboard-cuestionarios/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

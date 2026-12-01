@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cuestionario de ciberseguridad</title>
+<style>
+:root{
+  --fondo:#F3F5F9; --panel:#FFFFFF; --panel2:#EEF1F6; --borde:#D5DBE6;
+  --texto:#172033; --suave:#4D5B76; --tenue:#7A869C;
+  --marino:#1E2A44; --oro:#C49A2A; --oro2:#8E6A0C; --sobre-oro:#121A2C;
+  --ok:#23875A; --ok-fondo:#E8F5EE; --error:#C23B2E; --error-fondo:#FBECEA;
+  --sans:Inter,'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --fondo:#121A2C; --panel:#1E2A44; --panel2:#18223A; --borde:#2B3A5C;
+  --texto:#EEF2F9; --suave:#A9B8D4; --tenue:#7C8CAB; --oro2:#E3BC55;
+  --ok:#5CC08A; --ok-fondo:rgba(92,192,138,.12); --error:#EC7063; --error-fondo:rgba(236,112,99,.12);
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:var(--sans);font-size:16px;line-height:1.5}
+.cinta{background:var(--marino);border-bottom:4px solid var(--oro);padding:14px 18px}
+.cinta div{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px;color:#EEF2F9;font-size:14px}
+.cinta img{height:42px;width:auto}
+main{max-width:760px;margin:0 auto;padding:22px 16px 56px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:24px;line-height:1.25;letter-spacing:-.3px}
+.para{font-size:14px;color:var(--suave);margin-top:6px}
+.intro{white-space:pre-line;color:var(--suave)}
+.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:18px}
+.pregunta.falta{border-color:var(--error)}
+.num{font-size:12px;font-weight:600;color:var(--oro2);text-transform:uppercase;letter-spacing:.8px}
+.enunciado{margin:4px 0 12px;font-size:16.5px;font-weight:600;white-space:pre-line}
+.ayuda{font-size:13px;color:var(--suave);margin:-6px 0 10px}
+.opciones{display:flex;flex-direction:column;gap:8px}
+.op{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--borde);border-radius:6px;background:var(--panel2);cursor:pointer;min-height:48px;overflow-wrap:anywhere}
+.op:hover{border-color:var(--tenue)}
+.op input{flex:none;margin:3px 0 0;width:18px;height:18px;accent-color:var(--oro)}
+.op:has(input:checked){border-color:var(--oro);box-shadow:inset 0 0 0 1px var(--oro)}
+.op:focus-within{outline:2px solid var(--oro2);outline-offset:2px}
+.op.bien{border-color:var(--ok);background:var(--ok-fondo)}
+.op.mal{border-color:var(--error);background:var(--error-fondo)}
+.op .marca{margin-left:auto;font-size:12.5px;font-weight:600;white-space:nowrap}
+.op.bien .marca{color:var(--ok)} .op.mal .marca{color:var(--error)}
+.escala{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.escala label{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--borde);border-radius:6px;background:var(--panel2);cursor:pointer;font-weight:600}
+.escala label:has(input:checked){border-color:var(--oro);box-shadow:inset 0 0 0 1px var(--oro)}
+.escala input{width:18px;height:18px;accent-color:var(--oro);margin:0}
+.extremos{display:flex;justify-content:space-between;font-size:13px;color:var(--suave);margin-top:8px}
+textarea{width:100%;min-height:110px;font:inherit;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:6px;padding:10px 12px;resize:vertical}
+textarea:focus-visible,button:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
+.pie-form{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button{font:inherit;font-weight:700;color:var(--sobre-oro);background:var(--oro);border:0;border-radius:6px;padding:14px 28px;cursor:pointer}
+button:hover{filter:brightness(1.08)} button:disabled{opacity:.55;cursor:default}
+#aviso{color:var(--error);font-weight:600;font-size:14.5px}
+.estado{text-align:center;padding:30px 18px}
+.estado h2{margin:0 0 8px;font-size:21px}
+.estado p{margin:0;color:var(--suave)}
+.nota{font-size:54px;font-weight:700;line-height:1;margin:14px 0 6px;font-variant-numeric:tabular-nums}
+.nota.ok{color:var(--ok)} .nota.mal{color:var(--error)}
+.explica{margin-top:12px;padding:11px 13px;border-left:3px solid var(--oro);background:var(--panel2);font-size:14.5px;color:var(--suave);border-radius:0 6px 6px 0}
+.veredicto{font-size:13px;font-weight:700;margin-bottom:6px}
+.veredicto.ok{color:var(--ok)} .veredicto.mal{color:var(--error)}
+footer{text-align:center;font-size:13px;color:var(--tenue);padding-top:8px}
+footer em{display:block;color:var(--suave);margin-bottom:4px}
+@media (max-width:520px){h1{font-size:21px}.tarjeta{padding:15px}.cinta img{height:36px}}
+</style>
+</head>
+<body>
+<div class="cinta"><div><img src="/logo-oscuro.png" alt="" onerror="this.remove()"><span id="org"></span></div></div>
+<main>
+  <div id="cab" hidden>
+    <h1 id="titulo"></h1>
+    <div class="para" id="para"></div>
+  </div>
+  <div id="cuerpo"><div class="tarjeta estado"><p>Cargando…</p></div></div>
+  <footer id="pie"></footer>
+</main>
+<script>
+(function(){
+"use strict";
+function $(i){return document.getElementById(i)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function fechaLarga(iso){var p=String(iso||"").slice(0,10).split("-");return p.length===3?(+p[2])+" de "+MESES[+p[1]-1]+" de "+p[0]:""}
+var token=location.pathname.split("/c/")[1]||"",api="/api/c/"+encodeURIComponent(token),C=null,ORDEN={};
+
+function estado(titulo,texto){$("cuerpo").innerHTML='<div class="tarjeta estado"><h2>'+esc(titulo)+'</h2><p>'+esc(texto)+'</p></div>'}
+function barajar(n){var a=[],i,j,t;for(i=0;i<n;i++)a.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t}return a}
+function orden(p){if(!ORDEN[p.id]){var n=p.opciones.length;ORDEN[p.id]=C.barajar?barajar(n):Array.from({length:n},function(_,i){return i})}return ORDEN[p.id]}
+
+function pintarFormulario(){
+  var h='';
+  if(C.descripcion)h+='<div class="intro">'+esc(C.descripcion)+'</div>';
+  C.preguntas.forEach(function(p,n){
+    h+='<div class="tarjeta pregunta" id="p-'+p.id+'" role="group" aria-labelledby="e-'+p.id+'"><div class="num">Pregunta '+(n+1)+' de '+C.preguntas.length+'</div><div class="enunciado" id="e-'+p.id+'">'+esc(p.texto)+'</div>';
+    if(p.tipo==="unica"||p.tipo==="multiple"){
+      if(p.tipo==="multiple")h+='<div class="ayuda">Puedes marcar varias.</div>';
+      h+='<div class="opciones">'+orden(p).map(function(i){return '<label class="op"><input type="'+(p.tipo==="unica"?"radio":"checkbox")+'" name="'+p.id+'" value="'+i+'"><span>'+esc(p.opciones[i])+'</span></label>'}).join("")+'</div>';
+    }else if(p.tipo==="escala"){
+      h+='<div class="escala">'+[1,2,3,4,5].map(function(v){return '<label><input type="radio" name="'+p.id+'" value="'+v+'">'+v+'</label>'}).join("")+'</div><div class="extremos"><span>1 · '+esc(p.min)+'</span><span>5 · '+esc(p.max)+'</span></div>';
+    }else{
+      h+='<div class="ayuda">Opcional.</div><textarea name="'+p.id+'" maxlength="2000" aria-label="Tu respuesta"></textarea>';
+    }
+    h+='</div>';
+  });
+  h+='<div class="pie-form"><button type="submit" id="enviar">Enviar respuestas</button><span id="aviso" role="alert"></span></div>';
+  $("cuerpo").innerHTML='<form id="f" novalidate style="display:flex;flex-direction:column;gap:16px">'+h+'</form>';
+  $("f").addEventListener("submit",enviar);
+  $("f").addEventListener("change",function(e){var c=e.target.closest(".pregunta");if(c)c.classList.remove("falta")});
+}
+
+function recoger(){
+  var r={},f=$("f");
+  C.preguntas.forEach(function(p){
+    var marcados=[].slice.call(f.querySelectorAll('[name="'+p.id+'"]:checked')).map(function(x){return +x.value});
+    if(p.tipo==="unica"||p.tipo==="escala")r[p.id]=marcados.length?marcados[0]:null;
+    else if(p.tipo==="multiple")r[p.id]=marcados;
+    else r[p.id]=f.querySelector('[name="'+p.id+'"]').value;
+  });
+  return r;
+}
+
+function enviar(e){
+  e.preventDefault();
+  var r=recoger(),faltan=[];
+  C.preguntas.forEach(function(p,n){
+    var v=r[p.id],falta=p.tipo==="multiple"?!v.length:p.tipo==="texto"?false:v===null;
+    $("p-"+p.id).classList.toggle("falta",falta);if(falta)faltan.push(n+1);
+  });
+  if(faltan.length){
+    $("aviso").textContent="Falta responder la"+(faltan.length>1?"s preguntas ":" pregunta ")+faltan.join(", ")+".";
+    $("p-"+C.preguntas[faltan[0]-1].id).scrollIntoView({behavior:"smooth",block:"center"});return;
+  }
+  $("aviso").textContent="";$("enviar").disabled=true;$("enviar").textContent="Enviando…";
+  fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({respuestas:r})})
+    .then(function(x){return x.json().then(function(j){return{codigo:x.status,j:j}})})
+    .then(function(x){
+      if(x.j.ok){pintarResultado(x.j.resultado,true);scrollTo(0,0);return}
+      if(x.codigo===409||x.codigo===403)return cargar();
+      $("aviso").textContent=x.j.mensaje||"No se pudieron guardar las respuestas.";$("enviar").disabled=false;$("enviar").textContent="Enviar respuestas";
+    })
+    .catch(function(){$("aviso").textContent="No se pudo conectar. Tus respuestas siguen aquí: vuelve a intentarlo.";$("enviar").disabled=false;$("enviar").textContent="Enviar respuestas"});
+}
+
+function pintarResultado(R,recien){
+  var h='<div class="tarjeta estado"><h2>'+(recien?"Gracias, respuestas guardadas":"Ya has respondido este cuestionario")+'</h2>';
+  if(R.detalle){
+    var ok=R.nota>=R.aprobado;
+    h+='<div class="nota '+(ok?"ok":"mal")+'">'+R.aciertos+' de '+R.puntuables+'</div><p>'+(ok?"Buen trabajo. ":"")+'Debajo tienes la explicación de cada pregunta.</p>';
+  }else h+='<p>Ya puedes cerrar esta página.</p>';
+  h+='</div>';
+  if(R.detalle){
+    var porId={};R.detalle.forEach(function(d){porId[d.id]=d});
+    C.preguntas.forEach(function(p,n){
+      var d=porId[p.id];if(!d)return;
+      h+='<div class="tarjeta"><div class="veredicto '+(d.acierto?"ok":"mal")+'">'+(d.acierto?"✓ Correcta":"✗ Incorrecta")+'</div><div class="num">Pregunta '+(n+1)+'</div><div class="enunciado">'+esc(p.texto)+'</div><div class="opciones">'+
+        orden(p).map(function(i){
+          var corr=d.correctas.indexOf(i)>=0,marc=d.marcadas.indexOf(i)>=0;
+          return '<div class="op'+(corr?" bien":marc?" mal":"")+'" style="cursor:default"><span>'+esc(p.opciones[i])+'</span><span class="marca">'+(corr&&marc?"Tu respuesta · correcta":corr?"Respuesta correcta":marc?"Tu respuesta":"")+'</span></div>';
+        }).join("")+'</div>'+(d.explicacion?'<div class="explica">'+esc(d.explicacion)+'</div>':'')+'</div>';
+    });
+  }
+  $("cuerpo").innerHTML=h;
+}
+
+function cargar(){
+  return fetch(api,{cache:"no-store"}).then(function(x){return x.json()}).then(function(j){
+    if(!j.ok){estado("Enlace no válido","Comprueba que has copiado la dirección completa del correo. Si sigue sin funcionar, responde al correo que recibiste.");return}
+    $("org").textContent=j.organizacion+(j.firma?" · "+j.firma:"");
+    $("pie").innerHTML=(j.lema?"<em>"+esc(j.lema)+"</em>":"")+(j.contacto?"Dudas: "+esc(j.contacto):"");
+    if(j.cuestionario){
+      C=j.cuestionario;document.title=C.titulo;$("titulo").textContent=C.titulo;
+      $("para").textContent="Para "+j.nombre+(j.limite&&j.estado==="abierto"?" · Hasta el "+fechaLarga(j.limite):"");$("cab").hidden=false;
+    }
+    if(j.estado==="respondido")pintarResultado(j.resultado,false);
+    else if(j.estado==="cerrado")estado("El plazo ha terminado","Este cuestionario ya no admite respuestas.");
+    else pintarFormulario();
+  }).catch(function(){estado("No se pudo cargar","Comprueba que estás conectado a la red de la empresa y vuelve a abrir el enlace.")});
+}
+cargar();
+})();
+</script>
+</body>
+</html>
