@@ -8,6 +8,7 @@ Type=simple
 User=dashboard-cuestionarios
 Group=dashboard-cuestionarios
 WorkingDirectory=/opt/dashboard-cuestionarios
+Environment=TZ=Europe/Madrid
 EnvironmentFile=-/etc/dashboard-cuestionarios.env
 ExecStart=/usr/bin/python3 /opt/dashboard-cuestionarios/proxy.py
 Restart=on-failure
