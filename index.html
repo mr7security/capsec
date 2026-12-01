@@ -331,6 +331,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
 var NE={cuestionario:"",titulo:"",asunto:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
+var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
 
 function $(i){return document.getElementById(i)}
@@ -640,6 +641,8 @@ function vNuevo(){
     '<div class="grupo"><label for="ne-dep">Departamento</label><select id="ne-dep">'+opciones(unicos(D.personas.map(function(p){return p.departamento})),NE.dep,"Todos")+'</select></div>'+
     '<input type="search" id="ne-q" placeholder="Buscar" value="'+esc(NE.q)+'" aria-label="Buscar personas">'+
     '<button class="btn" type="button" data-accion="ne-marcar">Marcar las '+vis.length+' de la lista</button><button class="btn" type="button" data-accion="ne-desmarcar">Desmarcar todas</button></div>'+
+    (function(){var G=depsDe(D.personas);if(!G.nombres.length)return"";var todos=function(d){var g=D.personas.filter(function(p){return p.departamento===d});return g.length&&g.every(function(p){return NE.sel[p.email]})};
+      return '<div class="subpestanas" style="margin-bottom:12px"><span class="suave" style="font-size:12px;text-transform:uppercase;letter-spacing:.7px;align-self:center">Marcar grupo</span>'+G.nombres.map(function(d){return '<button type="button" data-accion="ne-grupo" data-v="'+esc(d)+'" aria-selected="'+todos(d)+'">'+esc(d)+'<span>'+G.cuenta[d]+'</span></button>'}).join("")+'</div>'})()+
     '<div class="lista-sel">'+tabla("ne",cols,vis,{tope:2000,orden:{i:1,d:1},vacio:"Nadie coincide con el filtro."})+'</div>');
   h+='<div class="tarjeta"><div class="botonera"><button class="btn principal" type="button" data-accion="ne-enviar" id="ne-enviar"'+(n&&D.correo.configurado?"":" disabled")+'>Enviar a '+n+' persona'+(n===1?"":"s")+'</button><span class="suave" style="font-size:13.5px">'+(n?"Saldrá un correo por persona desde "+esc(D.correo.remitente||"el remitente configurado")+".":"Marca al menos una persona.")+'</span></div></div>';
   return h;
@@ -657,17 +660,37 @@ function vCuestionarios(){
   return tarjeta("Cuestionarios","Evaluaciones (con respuesta correcta y nota) y encuestas (sin nota).",tabla("cuest",cols,D.cuestionarios,{vacio:"Todavía no hay cuestionarios. Crea uno o carga los dos de ejemplo para empezar."}),
     '<button class="btn" type="button" data-accion="c-ejemplos">Cargar ejemplos</button><button class="btn principal" type="button" data-accion="c-nuevo">Nuevo cuestionario</button>');
 }
+function depsDe(lista){var c={},sin=0;lista.forEach(function(p){if(p.departamento)c[p.departamento]=(c[p.departamento]||0)+1;else sin++});return{nombres:Object.keys(c).sort(function(a,b){return a.localeCompare(b,"es")}),cuenta:c,sin:sin}}
+function listaDatos(id,valores){return '<datalist id="'+id+'">'+valores.map(function(v){return '<option value="'+esc(v)+'">'}).join("")+'</datalist>'}
+function nSelDS(){return D.personas.filter(function(p){return DS.sel[p.email]}).length}
 function vDestinatarios(){
-  var ps=D.personas.filter(function(p){return coincide("dest",[p.nombre,p.email,p.departamento,p.empresa])});
+  var G=depsDe(D.personas),emps=unicos(D.personas.map(function(p){return p.empresa}));
+  if(DS.dep!==null&&DS.dep!==""&&!G.cuenta[DS.dep])DS.dep=null;if(DS.dep===""&&!G.sin)DS.dep=null;
+  var ps=D.personas.filter(function(p){return(DS.dep===null||(p.departamento||"")===DS.dep)&&coincide("dest",[p.nombre,p.email,p.departamento,p.empresa])}),n=nSelDS(),M=DS.man;
   var cols=[
+    {t:"",h:function(p){return '<input type="checkbox" data-dsel="'+esc(p.email)+'"'+(DS.sel[p.email]?" checked":"")+' aria-label="Marcar a '+esc(p.nombre)+'">'}},
     {t:"Persona",v:function(p){return p.nombre}},{t:"Correo",v:function(p){return p.email},h:function(p){return '<span style="font-family:var(--mono);font-size:12.5px">'+esc(p.email)+'</span>'}},
-    {t:"Departamento",v:function(p){return p.departamento||null}},{t:"Empresa",v:function(p){return p.empresa||null}},
+    {t:"Departamento",v:function(p){return p.departamento||null},h:function(p){return p.departamento?esc(p.departamento):'<span class="suave">Sin departamento</span>'}},{t:"Empresa",v:function(p){return p.empresa||null}},
     {t:"",cls:"acc",h:function(p){return '<button class="btn peligro" type="button" data-accion="p-borrar" data-email="'+esc(p.email)+'">Quitar</button>'}}];
-  var h=tarjeta("Subir la lista en CSV","Columnas: <code style=\"font-family:var(--mono);color:var(--oro2)\">correo;nombre;departamento;empresa</code>. Vale el CSV de Excel (separado por punto y coma) o el de Entra ID; solo el correo es obligatorio.",
+  var h=listaDatos("dl-dep",G.nombres)+listaDatos("dl-emp",emps);
+  h+='<div class="fila dos">'+tarjeta("Añadir a mano","Una o varias direcciones, una por línea. También vale pegarlas copiadas de Outlook (<code style=\"font-family:var(--mono);color:var(--oro2)\">Nombre &lt;correo&gt;; …</code>). Si la persona ya está, se actualiza.",
+    '<div class="campos"><label class="campo ancho">Correos<textarea id="m-correos" style="min-height:70px" placeholder="nombre.apellido@serviplana.es">'+esc(M.correos)+'</textarea></label>'+
+    '<label class="campo">Nombre (si es una sola persona)<input type="text" id="m-nombre" maxlength="120" value="'+esc(M.nombre)+'"></label>'+
+    '<label class="campo">Departamento<input type="text" id="m-departamento" list="dl-dep" maxlength="120" value="'+esc(M.departamento)+'" placeholder="Elige uno o escribe uno nuevo"></label>'+
+    '<label class="campo">Empresa (opcional)<input type="text" id="m-empresa" list="dl-emp" maxlength="120" value="'+esc(M.empresa)+'"></label></div>'+
+    '<div class="botonera" style="margin-top:12px"><button class="btn principal" type="button" data-accion="p-anadir">Añadir a la lista</button></div>')+
+    tarjeta("Subir la lista en CSV","Opcional, para cargar muchas personas de una vez. Columnas: <code style=\"font-family:var(--mono);color:var(--oro2)\">correo;nombre;departamento;empresa</code>. Vale el CSV de Excel o el de Entra ID; solo el correo es obligatorio.",
     '<div class="subida"><label>Fichero CSV<input type="file" id="p-fichero" accept=".csv,.txt,text/csv"></label>'+
-    '<label class="marca-c" style="flex-direction:row;align-items:center"><input type="checkbox" id="p-reemplazar"> Sustituir la lista actual (si no, se añaden y actualizan)</label>'+
-    '<button class="btn principal" type="button" data-accion="p-subir">Subir</button><button class="btn" type="button" data-accion="p-plantilla">Descargar plantilla</button></div>');
-  h+=tarjeta("Destinatarios",D.personas.length+" personas en la lista. Quitar a alguien no cambia los envíos ya hechos.",tabla("dest",cols,ps,{orden:{i:0,d:1},tope:1000,vacio:D.personas.length?"Nadie coincide con la búsqueda.":"La lista está vacía. Sube un CSV."}),
+    '<label class="marca-c" style="flex-direction:row;align-items:center"><input type="checkbox" id="p-reemplazar"> Sustituir la lista actual (si no, se añaden y actualizan)</label></div>'+
+    '<div class="botonera" style="margin-top:12px"><button class="btn principal" type="button" data-accion="p-subir">Subir</button><button class="btn" type="button" data-accion="p-plantilla">Descargar plantilla</button></div>')+'</div>';
+  var chips='<div class="subpestanas" style="margin-bottom:12px"><button type="button" data-accion="ds-dep" data-todos="1" aria-selected="'+(DS.dep===null)+'">Todos<span>'+D.personas.length+'</span></button>'+
+    G.nombres.map(function(d){return '<button type="button" data-accion="ds-dep" data-v="'+esc(d)+'" aria-selected="'+(DS.dep===d)+'">'+esc(d)+'<span>'+G.cuenta[d]+'</span></button>'}).join("")+
+    (G.sin?'<button type="button" data-accion="ds-dep" data-v="" aria-selected="'+(DS.dep==="")+'">Sin departamento<span>'+G.sin+'</span></button>':'')+'</div>';
+  var barra='<div class="botonera" style="margin-bottom:12px"><button class="btn" type="button" data-accion="ds-marcar">Marcar los '+ps.length+' de la lista</button><button class="btn" type="button" data-accion="ds-desmarcar"'+(n?"":" disabled")+'>Desmarcar</button>'+
+    '<span class="suave" style="font-size:13.5px" id="ds-n">'+n+' marcado'+(n===1?"":"s")+'</span><input type="text" id="ds-mover" list="dl-dep" maxlength="120" placeholder="Departamento de destino" aria-label="Departamento de destino" style="font:inherit;font-size:13.5px;color:var(--texto);background:var(--panel2);border:1px solid var(--borde);border-radius:4px;padding:6px 9px;min-width:220px">'+
+    '<button class="btn principal" type="button" data-accion="ds-mover" id="ds-b-mover"'+(n?"":" disabled")+'>Pasar los marcados a este departamento</button><button class="btn peligro" type="button" data-accion="ds-quitar" id="ds-b-quitar"'+(n?"":" disabled")+'>Quitar los marcados</button></div>';
+  h+=tarjeta("Grupos por departamento",D.personas.length+" personas. Pulsa un departamento para ver su grupo. Para crear un grupo o mover gente, marca las personas, escribe el departamento y pulsa «Pasar». Quitar a alguien no cambia los envíos ya hechos.",
+    chips+barra+tabla("dest",cols,ps,{orden:{i:1,d:1},tope:1000,vacio:D.personas.length?"Nadie coincide.":"La lista está vacía. Añade personas a mano o sube un CSV."}),
     buscador("dest","Buscar")+(D.personas.length?btnCsv("dest","destinatarios")+'<button class="btn peligro" type="button" data-accion="p-vaciar">Vaciar la lista</button>':''));
   return h;
 }
@@ -768,6 +791,17 @@ document.addEventListener("click",function(ev){
     case "envio-borrar":e=envioPorId(d.envio);confirmar("Borrar el envío","Se borrará «"+e.titulo+"» con todas sus respuestas y sus enlaces dejarán de funcionar.\nNo se puede deshacer.","Borrar",function(){accion("api/envio/cambiar",{id:d.envio,accion:"borrar"},function(){$("ficha").close();if(F.envio===d.envio)F.envio=""; pintar()})},true);break;
     case "ne-marcar":personasNE().forEach(function(p){NE.sel[p.email]=true});pintarTab();break;
     case "ne-desmarcar":NE.sel={};pintarTab();break;
+    case "ne-grupo":var gr=D.personas.filter(function(p){return p.departamento===d.v}),lleno=gr.every(function(p){return NE.sel[p.email]});gr.forEach(function(p){if(lleno)delete NE.sel[p.email];else NE.sel[p.email]=true});pintarTab();break;
+    case "ds-dep":DS.dep=d.todos?null:d.v;pintarTab();break;
+    case "ds-marcar":TABLAS.dest.datos.forEach(function(p){DS.sel[p.email]=true});pintarTab();break;
+    case "ds-desmarcar":DS.sel={};pintarTab();break;
+    case "ds-mover":var dest=$("ds-mover").value.trim(),marc=D.personas.filter(function(p){return DS.sel[p.email]}).map(function(p){return p.email});
+      if(!dest){aviso("Escribe el departamento de destino.",true);break}
+      accion("api/personas/agrupar",{emails:marc,departamento:dest},function(){DS.sel={};DS.dep=dest;pintarTab()});break;
+    case "ds-quitar":var qs=D.personas.filter(function(p){return DS.sel[p.email]}).map(function(p){return p.email});
+      confirmar("Quitar de la lista","Se quitarán "+qs.length+" persona(s) de la lista de destinatarios. Los envíos ya hechos no cambian.","Quitar",function(){accion("api/personas/borrar",{emails:qs},function(){DS.sel={};pintarTab()})},true);break;
+    case "p-anadir":if(!DS.man.correos.trim()){aviso("Escribe al menos un correo.",true);break}
+      accion("api/personas/anadir",DS.man,function(){DS.man.correos="";DS.man.nombre="";pintarTab()});break;
     case "ne-enviar":var n=nSel(),c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
       confirmar("Enviar el cuestionario","Se enviará «"+c.titulo+"» por correo a "+n+" persona"+(n===1?"":"s")+".\nAsunto: "+NE.asunto+(NE.limite?"\nFecha límite: "+fDia(NE.limite):"\nSin fecha límite"),"Enviar ahora",function(){
         accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
@@ -797,11 +831,13 @@ $("contenido").addEventListener("input",function(e){
   var t=e.target;
   if(t.dataset.busca){BUSCA[t.dataset.busca]=t.value;clearTimeout(pintarTab.t);pintarTab.t=setTimeout(function(){pintarTab(t.dataset.busca)},220);return}
   if(t.id==="ne-q"){NE.q=t.value;clearTimeout(pintarTab.t);pintarTab.t=setTimeout(function(){pintarTab("ne-q")},220);return}
+  if(t.id&&t.id.indexOf("m-")===0&&t.id.slice(2) in DS.man){DS.man[t.id.slice(2)]=t.value;return}
   if(t.id==="ne-titulo"||t.id==="ne-asunto"||t.id==="ne-mensaje"){var k=t.id.slice(3);NE[k]=t.value;NE.tocado[k]=true}
 });
 $("contenido").addEventListener("change",function(e){
   var t=e.target;
   if(t.dataset.sel){if(t.checked)NE.sel[t.dataset.sel]=true;else delete NE.sel[t.dataset.sel];var n=nSel(),b=$("ne-enviar");b.textContent="Enviar a "+n+" persona"+(n===1?"":"s");b.disabled=!(n&&D.correo.configurado);return}
+  if(t.dataset.dsel){if(t.checked)DS.sel[t.dataset.dsel]=true;else delete DS.sel[t.dataset.dsel];var m=nSelDS();$("ds-n").textContent=m+" marcado"+(m===1?"":"s");$("ds-b-mover").disabled=$("ds-b-quitar").disabled=!m;return}
   if(t.id==="ne-cuestionario"){NE.cuestionario=t.value;pintarTab()}
   else if(t.id==="ne-limite")NE.limite=t.value;
   else if(t.id==="ne-emp"){NE.emp=t.value;pintarTab()}

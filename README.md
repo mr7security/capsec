@@ -84,7 +84,19 @@ y se retoma desde la ficha del envío con **Reintentar**.
 - `nombre_servidor`: nombre que se muestra bajo el reloj. Vacío: el nombre de la máquina.
 - `empresas`: nombre de cada sociedad por dominio de correo, para quien no la traiga en el CSV.
 
-## Lista de destinatarios (CSV)
+## Destinatarios
+
+En **Administración → Destinatarios** la lista se mantiene de dos formas, que se pueden combinar:
+
+- **A mano**: una o varias direcciones, una por línea o pegadas desde Outlook
+  (`Nombre <correo>; …`), con su departamento y empresa. Si la persona ya está, se actualiza.
+- **CSV** (opcional), para cargar muchas de una vez.
+
+Los **grupos son los departamentos**: se marcan personas en la lista, se escribe el
+departamento (uno existente o uno nuevo) y se pasan a ese grupo. En **Nuevo envío** cada
+departamento aparece como un botón que marca o desmarca al grupo entero.
+
+### Formato del CSV
 
     correo;nombre;departamento;empresa
     nombre.apellido@empresa.es;Nombre Apellido;Administración;Empresa

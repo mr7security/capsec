@@ -69,6 +69,7 @@ TIPOS_PREGUNTA = ("unica", "multiple", "escala", "texto")
 MAX_PREGUNTAS = 60
 MAX_OPCIONES = 12
 MAX_DESTINATARIOS = 5000
+RE_EN_TEXTO = re.compile(r"(?:([^<>;,\n\t]*?)\s*<\s*)?([^\s<>;,\"'()]+@[^\s<>;,\"'()]+)")
 RE_EMAIL = re.compile(r"^[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[^@\s<>\"',;]+$")
 
 CONFIG_POR_DEFECTO = {
@@ -737,6 +738,54 @@ class Estado:
         return {"ok": True, "mensaje": ("%d persona(s) leídas: %d nuevas, %d en la lista. %s" % (
             len(personas), total - antes if not reemplazar else len(personas), total, aviso)).strip()}
 
+    def anadir_personas(self, bruto, nombre, departamento, empresa):
+        """Alta a mano: una o varias direcciones, sueltas o como «Nombre <correo>» (copiadas de Outlook)."""
+        departamento, empresa, nombre = una_linea(departamento, 120), una_linea(empresa, 120), una_linea(nombre, 120)
+        encontrados = RE_EN_TEXTO.findall(str(bruto or "")[:200000])
+        personas, malas = {}, 0
+        for junto, email in encontrados:
+            email = email.strip(".").lower()
+            if not RE_EMAIL.match(email):
+                malas += 1
+                continue
+            personas[email] = una_linea(junto.strip(" \"'"), 120)
+        if not personas:
+            return {"ok": False, "mensaje": "No he encontrado ninguna dirección de correo válida."}
+        with self.cerrojo:
+            if len(set(self.datos["personas"]) | set(personas)) > MAX_DESTINATARIOS:
+                return {"ok": False, "mensaje": "La lista superaría las %d personas." % MAX_DESTINATARIOS}
+            nuevas = 0
+            for email, junto in personas.items():
+                antes = self.datos["personas"].get(email)
+                nuevas += 0 if antes else 1
+                p = dict(antes or {"email": email, "nombre": "", "departamento": "", "empresa": ""})
+                propio = junto or (nombre if len(personas) == 1 else "")
+                p["nombre"] = propio or p["nombre"] or email.split("@")[0].replace(".", " ").title()
+                p["departamento"] = departamento or p["departamento"]
+                p["empresa"] = empresa or p["empresa"] or empresa_de(email, self.cfg)
+                self.datos["personas"][email] = p
+            self.guardar()
+        return {"ok": True, "mensaje": ("%d persona(s) añadidas y %d actualizadas.%s" % (
+            nuevas, len(personas) - nuevas, " %d dirección(es) no válidas omitidas." % malas if malas else "")).strip()}
+
+    def agrupar_personas(self, emails, cuerpo):
+        """Cambia el departamento o la empresa de las personas marcadas."""
+        cambios = {k: una_linea(cuerpo.get(k), 120) for k in ("departamento", "empresa") if isinstance(cuerpo.get(k), str)}
+        if not cambios:
+            return {"ok": False, "mensaje": "No hay nada que cambiar."}
+        with self.cerrojo:
+            n = 0
+            for e in emails:
+                p = self.datos["personas"].get(str(e).lower())
+                if p:
+                    p.update(cambios)
+                    n += 1
+            if not n:
+                return {"ok": False, "mensaje": "Marca primero a alguien de la lista."}
+            self.guardar()
+        donde = cambios.get("departamento", cambios.get("empresa"))
+        return {"ok": True, "mensaje": "%d persona(s) %s." % (n, "pasan a «%s»" % donde if donde else "quedan sin grupo")}
+
     def borrar_personas(self, emails):
         with self.cerrojo:
             if emails == "todas":
@@ -1193,6 +1242,12 @@ def crear_manejador(estado):
                     res = estado.cargar_ejemplos()
                 elif ruta == "/api/personas/subir":
                     res = estado.subir_personas(str(cuerpo.get("csv", "")), bool(cuerpo.get("reemplazar")))
+                elif ruta == "/api/personas/anadir":
+                    res = estado.anadir_personas(cuerpo.get("correos"), cuerpo.get("nombre"),
+                                                 cuerpo.get("departamento"), cuerpo.get("empresa"))
+                elif ruta == "/api/personas/agrupar":
+                    quien = cuerpo.get("emails")
+                    res = estado.agrupar_personas(quien if isinstance(quien, list) else [], cuerpo)
                 elif ruta == "/api/personas/borrar":
                     quien = cuerpo.get("emails")
                     res = estado.borrar_personas(quien if quien == "todas" or isinstance(quien, list) else [])
