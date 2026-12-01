@@ -719,7 +719,7 @@ class Estado:
                 self.datos["cuestionarios"][limpio["id"]] = limpio
                 n += 1
             self.guardar()
-        return {"ok": True, "mensaje": "%d cuestionario(s) de ejemplo añadidos." % n if n else "Los ejemplos ya estaban cargados."}
+        return {"ok": True, "mensaje": "%d cuestionario(s) de la saga añadidos." % n if n else "La saga ya estaba cargada."}
 
     def subir_personas(self, contenido, reemplazar):
         personas, aviso = leer_csv_personas(contenido, self.cfg)
@@ -1037,7 +1037,7 @@ def datos_demo(cfg):
             datos["personas"][email] = {"email": email, "nombre": nombre, "departamento": dep,
                                         "empresa": azar.choice(empresas)}
     acierto_dep = {"Informática": .92, "Dirección": .6, "Producción": .58, "Logística": .62, "Comercial": .7}
-    for n, c in enumerate(datos["cuestionarios"].values()):
+    for n, c in enumerate(list(datos["cuestionarios"].values())[1::-1]):   # la primera evaluación y la encuesta
         dias = 21 if n == 0 else 6
         eid = secrets.token_hex(4)
         envio = {"id": eid, "creado": hace(dias, 8), "estado": "activo", "url_base": "http://localhost:8092",

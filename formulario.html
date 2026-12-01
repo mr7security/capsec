@@ -29,6 +29,7 @@ main{max-width:760px;margin:0 auto;padding:22px 16px 56px;display:flex;flex-dire
 h1{margin:0;font-size:24px;line-height:1.25;letter-spacing:-.3px}
 .para{font-size:14px;color:var(--suave);margin-top:6px}
 .intro{white-space:pre-line;color:var(--suave)}
+.intro b{color:var(--texto)}
 .tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:18px}
 .pregunta.falta{border-color:var(--error)}
 .num{font-size:12px;font-weight:600;color:var(--oro2);text-transform:uppercase;letter-spacing:.8px}
@@ -93,7 +94,7 @@ function orden(p){if(!ORDEN[p.id]){var n=p.opciones.length;ORDEN[p.id]=C.barajar
 
 function pintarFormulario(){
   var h='';
-  if(C.descripcion)h+='<div class="intro">'+esc(C.descripcion)+'</div>';
+  if(C.descripcion)h+='<div class="intro">'+esc(C.descripcion).replace(/(^|\n)([^:\n]{3,30}:)(?= )/g,'$1<b>$2</b>')+'</div>';
   C.preguntas.forEach(function(p,n){
     h+='<div class="tarjeta pregunta" id="p-'+p.id+'" role="group" aria-labelledby="e-'+p.id+'"><div class="num">Pregunta '+(n+1)+' de '+C.preguntas.length+'</div><div class="enunciado" id="e-'+p.id+'">'+esc(p.texto)+'</div>';
     if(p.tipo==="unica"||p.tipo==="multiple"){

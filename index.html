@@ -618,7 +618,7 @@ function opciones(lista,valor,vacia){return(vacia!=null?'<option value="">'+esc(
 function vNuevo(){
   var avisos='';
   if(!D.correo.configurado)avisos+='<div class="fuente"><span class="punto error"></span><div><b>El correo no está configurado.</b> Rellena <code>SMTP_SERVIDOR</code> y <code>SMTP_REMITENTE</code> en el servidor (pestaña Correo) antes de hacer un envío.</div></div>';
-  if(!D.cuestionarios.length)return avisos+vacio("Primero necesitas un cuestionario. Ve a <b>Cuestionarios</b> para crear uno o cargar los de ejemplo.");
+  if(!D.cuestionarios.length)return avisos+vacio("Primero necesitas un cuestionario. Ve a <b>Cuestionarios</b> para crear uno o cargar la saga.");
   if(!D.personas.length)return avisos+vacio("Primero sube la lista de personas en <b>Destinatarios</b>.");
   if(!D.cuestionarios.some(function(c){return c.id===NE.cuestionario}))NE.cuestionario=D.cuestionarios[0].id;
   var c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
@@ -627,7 +627,7 @@ function vNuevo(){
   if(!NE.tocado.mensaje)NE.mensaje=c.tipo==="evaluacion"?"Te pedimos unos minutos para responder a este cuestionario. Al terminar verás tus aciertos y la explicación de cada pregunta.":"Te pedimos unos minutos para responder a esta encuesta. No hay respuestas correctas: nos ayuda a saber dónde hace falta más apoyo.";
   var vis=personasNE(),n=nSel();
   var h=avisos+tarjeta("1. Qué se envía","El cuestionario se copia en el envío: si luego lo editas, este envío no cambia.",
-    '<div class="campos"><label class="campo ancho">Cuestionario<select id="ne-cuestionario">'+opciones(D.cuestionarios.map(function(x){return{v:x.id,t:x.titulo+" · "+(x.tipo==="evaluacion"?"evaluación":"encuesta")+" · "+x.preguntas.length+" preguntas"}}),NE.cuestionario)+'</select></label>'+
+    '<div class="campos"><label class="campo ancho">Cuestionario<select id="ne-cuestionario">'+opciones(D.cuestionarios.slice().sort(function(a,b){return a.titulo.localeCompare(b.titulo,"es",{numeric:true})}).map(function(x){return{v:x.id,t:x.titulo+" · "+(x.tipo==="evaluacion"?"evaluación":"encuesta")+" · "+x.preguntas.length+" preguntas"}}),NE.cuestionario)+'</select></label>'+
     '<label class="campo">Nombre del envío (solo lo ves tú)<input type="text" id="ne-titulo" maxlength="160" value="'+esc(NE.titulo)+'"></label>'+
     '<label class="campo">Fecha límite (opcional)<input type="date" id="ne-limite" value="'+esc(NE.limite)+'"></label>'+
     '<label class="campo ancho">Asunto del correo<input type="text" id="ne-asunto" maxlength="180" value="'+esc(NE.asunto)+'"></label>'+
@@ -657,8 +657,8 @@ function vCuestionarios(){
     {t:"Envíos",num:1,v:function(c){return usados[c.id]||0}},
     {t:"Modificado",v:function(c){return c.modificado},h:function(c){return fFecha(c.modificado)}},
     {t:"",cls:"acc",h:function(c){return '<button class="btn" type="button" data-accion="c-editar" data-id="'+c.id+'">Editar</button><button class="btn" type="button" data-accion="c-duplicar" data-id="'+c.id+'">Duplicar</button><button class="btn peligro" type="button" data-accion="c-borrar" data-id="'+c.id+'">Borrar</button>'}}];
-  return tarjeta("Cuestionarios","Evaluaciones (con respuesta correcta y nota) y encuestas (sin nota).",tabla("cuest",cols,D.cuestionarios,{vacio:"Todavía no hay cuestionarios. Crea uno o carga los dos de ejemplo para empezar."}),
-    '<button class="btn" type="button" data-accion="c-ejemplos">Cargar ejemplos</button><button class="btn principal" type="button" data-accion="c-nuevo">Nuevo cuestionario</button>');
+  return tarjeta("Cuestionarios","Evaluaciones (con respuesta correcta y nota) y encuestas (sin nota).",tabla("cuest",cols,D.cuestionarios,{orden:{i:0,d:1},vacio:"Todavía no hay cuestionarios. Crea uno o carga la saga de seis niveles para empezar."}),
+    '<button class="btn" type="button" data-accion="c-ejemplos">Cargar la saga (niveles 0 a 5)</button><button class="btn principal" type="button" data-accion="c-nuevo">Nuevo cuestionario</button>');
 }
 function depsDe(lista){var c={},sin=0;lista.forEach(function(p){if(p.departamento)c[p.departamento]=(c[p.departamento]||0)+1;else sin++});return{nombres:Object.keys(c).sort(function(a,b){return a.localeCompare(b,"es")}),cuenta:c,sin:sin}}
 function listaDatos(id,valores){return '<datalist id="'+id+'">'+valores.map(function(v){return '<option value="'+esc(v)+'">'}).join("")+'</datalist>'}

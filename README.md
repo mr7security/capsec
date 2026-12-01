@@ -24,6 +24,23 @@ Dos tipos de cuestionario:
 Tipos de pregunta: una respuesta, varias respuestas, escala del 1 al 5 y texto libre
 (opcional, no puntúa).
 
+## La saga de cuestionarios
+
+`ejemplos.json` trae seis cuestionarios ordenados por dificultad, que se cargan con un
+botón desde **Administración → Cuestionarios**:
+
+| Nivel | Cuestionario | Tipo | Preguntas |
+|---|---|---|---|
+| 0 | Punto de partida: hábitos en el puesto | Encuesta | 7 |
+| 1 | Lo básico del puesto | Evaluación | 8 |
+| 2 | Correos y mensajes sospechosos | Evaluación | 10 |
+| 3 | Enlaces, direcciones y páginas falsas | Evaluación | 10 |
+| 4 | Fraudes dirigidos a la empresa | Evaluación | 10 |
+| 5 | Casos avanzados | Evaluación | 10 |
+
+Cada uno empieza con una introducción en tres partes: de qué trata, cómo responder y
+qué buscamos medir. Son un punto de partida: se editan desde el panel.
+
 ## Pestañas
 
 | Pestaña | Qué muestra |
