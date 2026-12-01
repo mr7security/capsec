@@ -32,6 +32,7 @@ import gzip
 import hashlib
 import hmac
 import io
+import ipaddress
 import json
 import os
 import queue
@@ -426,19 +427,27 @@ def montar_correo(cfg, envio, d, token, recordatorio=False, prueba=False):
     mensaje = (envio.get("mensaje") or "").replace("{nombre}", nombre_pila)
     limite = fecha_larga(envio.get("limite") or "")
     n_preg = len(envio["cuestionario"]["preguntas"])
+    cuantas = "1 pregunta" if n_preg == 1 else "%d preguntas" % n_preg
     firma, lema, contacto = cfg.get("firma", ""), cfg.get("lema", ""), cfg.get("contacto", "")
     servidor_enlace = urllib.parse.urlparse(enlace).netloc
+    # Con una IP en url_base no se enseña la dirección en el correo: solo el botón y un enlace con texto.
+    try:
+        ipaddress.ip_address(urllib.parse.urlparse(enlace).hostname or "")
+        con_nombre = False
+    except ValueError:
+        con_nombre = True
 
     plano = ["Hola%s:" % (" " + nombre_pila if nombre_pila else ""), ""]
     if recordatorio:
         plano += ["Te recordamos que tienes pendiente este cuestionario.", ""]
     if mensaje:
         plano += [mensaje, ""]
-    plano += ["%s (%d preguntas)" % (envio["cuestionario"]["titulo"], n_preg), "Responder: " + enlace, ""]
+    plano += ["%s (%s)" % (envio["cuestionario"]["titulo"], cuantas), "Responder: " + enlace, ""]
     if limite:
         plano += ["Fecha límite: " + limite, ""]
     plano += ["El enlace es personal: no lo reenvíes.",
-              "Comprueba que la dirección empieza por %s. Nunca te pediremos tu contraseña." % servidor_enlace, ""]
+              ("Comprueba que la dirección empieza por %s. " % servidor_enlace if con_nombre else "")
+              + "Nunca te pediremos tu contraseña.", ""]
     if firma:
         plano.append(firma)
     if lema:
@@ -465,8 +474,8 @@ def montar_correo(cfg, envio, d, token, recordatorio=False, prueba=False):
 <strong>%(titulo)s</strong><br><span style="font-size:13px;color:#4D5B76">%(detalle)s</span></td></tr></table>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr><td bgcolor="#C49A2A" style="background:#C49A2A;border-radius:4px">
 <a href="%(enlace)s" style="display:inline-block;padding:13px 26px;font-family:Segoe UI,Arial,sans-serif;font-size:15px;font-weight:bold;color:#121A2C;text-decoration:none">Responder el cuestionario</a></td></tr></table>
-<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">Si el botón no funciona, copia esta dirección en el navegador:<br><a href="%(enlace)s" style="color:#2F6FB3;word-break:break-all">%(enlace)s</a></p>
-<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">El enlace es personal: no lo reenvíes. Comprueba que la dirección empieza por <strong>%(servidor)s</strong>. Nunca te pediremos tu contraseña.</p>
+%(alternativa)s
+<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">El enlace es personal: no lo reenvíes. %(comprueba)sNunca te pediremos tu contraseña.</p>
 </td></tr>
 <tr><td style="padding:16px 28px 24px;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.5;color:#4D5B76;border-top:1px solid #E4E8F0">
 %(pie)s</td></tr>
@@ -476,9 +485,13 @@ def montar_correo(cfg, envio, d, token, recordatorio=False, prueba=False):
         "recordatorio": '<p style="margin:0 0 14px"><strong>Te recordamos que tienes pendiente este cuestionario.</strong></p>' if recordatorio else "",
         "mensaje": parrafos(mensaje),
         "titulo": escape(envio["cuestionario"]["titulo"]),
-        "detalle": escape("%d preguntas" % n_preg + (" · Fecha límite: " + limite if limite else "")),
+        "detalle": escape(cuantas + (" · Fecha límite: " + limite if limite else "")),
         "enlace": escape(enlace, quote=True),
-        "servidor": escape(servidor_enlace),
+        "alternativa": ('<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">Si el botón no funciona, copia esta dirección en el navegador:<br>'
+                        '<a href="%s" style="color:#2F6FB3;word-break:break-all">%s</a></p>' % (escape(enlace, quote=True), escape(enlace)))
+        if con_nombre else ('<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">Si el botón no funciona, '
+                            '<a href="%s" style="color:#2F6FB3">abre el cuestionario desde este enlace</a>.</p>' % escape(enlace, quote=True)),
+        "comprueba": "Comprueba que la dirección empieza por <strong>%s</strong>. " % escape(servidor_enlace) if con_nombre else "",
         "pie": "<br>".join(x for x in (
             "<strong style=\"color:#172033\">%s</strong>" % escape(firma) if firma else "",
             "<em>%s</em>" % escape(lema) if lema else "",
