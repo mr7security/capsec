@@ -906,7 +906,7 @@ class Estado:
             return {"ok": True, "mensaje": "Modo de datos simulados: no se envía correo."}
         url_base = (self.cfg.get("url_base") or "").strip() or "http://" + host
         envio = {"url_base": url_base, "asunto": "Cuestionario de ciberseguridad", "limite": "",
-                 "mensaje": "Este es un correo de prueba del panel de cuestionarios. El enlace no lleva a ningún cuestionario.",
+                 "mensaje": "Este es un correo de prueba del panel de cuestionarios. El botón abre un cuestionario de muestra: puedes responderlo para ver cómo queda, y las respuestas no se guardan.",
                  "cuestionario": {"titulo": "Cuestionario de prueba", "preguntas": [0, 0, 0]}}
         try:
             msg = montar_correo(self.cfg, envio, {"email": para, "nombre": ""}, "prueba", prueba=True)
@@ -925,7 +925,29 @@ class Estado:
 
     # ---- formulario público
 
+    def muestra(self):
+        """Cuestionario para el enlace del correo de prueba: el más reciente o el primer ejemplo."""
+        with self.cerrojo:
+            propios = sorted(self.datos["cuestionarios"].values(), key=lambda x: x.get("modificado", ""), reverse=True)
+            if propios:
+                return copy.deepcopy(propios[0])
+        try:
+            c, error = limpiar_cuestionario(json.loads(ARCHIVO_EJEMPLOS.read_text(encoding="utf-8"))[0], self.cfg)
+            return None if error else c
+        except (OSError, ValueError, IndexError):
+            return None
+
     def formulario(self, token, marcar_abierto=True):
+        if token == "prueba":
+            c = self.muestra()
+            if not c:
+                return None
+            for n, p in enumerate(c["preguntas"]):
+                p["id"] = "m%d" % n
+            return {"ok": True, "estado": "abierto", "prueba": True, "organizacion": self.cfg.get("organizacion", ""),
+                    "nombre": "ti (enlace de prueba: las respuestas no se guardan)", "limite": "",
+                    "lema": self.cfg.get("lema", ""), "contacto": self.cfg.get("contacto", ""),
+                    "firma": self.cfg.get("firma", ""), "cuestionario": para_responder(c)}
         with self.cerrojo:
             envio = self.datos["envios"].get(self.tokens.get(token, ""))
             d = envio["destinatarios"].get(token) if envio else None
@@ -949,6 +971,18 @@ class Estado:
             return r
 
     def responder(self, token, respuestas):
+        if token == "prueba":   # se corrige para enseñar el resultado, pero no se guarda nada
+            c = self.muestra()
+            if not c:
+                return 404, {"ok": False, "mensaje": "Este enlace no es válido."}
+            for n, p in enumerate(c["preguntas"]):
+                p["id"] = "m%d" % n
+            limpias, aciertos, puntuables, faltan = corregir(c, respuestas)
+            if faltan:
+                return 400, {"ok": False, "faltan": faltan, "mensaje": "Falta responder: %s." % ", ".join(map(str, faltan))}
+            d = {"respondido": ahora(), "respuestas": limpias, "aciertos": aciertos, "puntuables": puntuables,
+                 "nota": round(100.0 * aciertos / puntuables, 1) if puntuables else None}
+            return 200, {"ok": True, "resultado": resultado_para_persona(c, d)}
         with self.cerrojo:
             envio = self.datos["envios"].get(self.tokens.get(token, ""))
             d = envio["destinatarios"].get(token) if envio else None
