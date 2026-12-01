@@ -758,10 +758,12 @@ class Estado:
             self.guardar()
         return {"ok": True, "mensaje": "%d cuestionario(s) de la saga añadidos." % n if n else "La saga ya estaba cargada."}
 
-    def subir_personas(self, contenido, reemplazar):
+    def subir_personas(self, contenido, reemplazar, departamento="", empresa=""):
+        """departamento y empresa: valor para las filas del CSV que no lo traigan."""
         personas, aviso = leer_csv_personas(contenido, self.cfg)
         if not personas:
             return {"ok": False, "mensaje": aviso}
+        departamento, empresa = una_linea(departamento, 120), una_linea(empresa, 120)
         with self.cerrojo:
             if reemplazar:
                 self.datos["personas"] = {}
@@ -769,6 +771,10 @@ class Estado:
             if len(set(self.datos["personas"]) | {p["email"] for p in personas}) > MAX_DESTINATARIOS:
                 return {"ok": False, "mensaje": "La lista superaría las %d personas." % MAX_DESTINATARIOS}
             for p in personas:
+                antes_p = self.datos["personas"].get(p["email"]) or {}
+                # Un CSV sin departamento o empresa no borra lo que ya tuviera la persona.
+                p["departamento"] = p["departamento"] or departamento or antes_p.get("departamento", "")
+                p["empresa"] = p["empresa"] or empresa or antes_p.get("empresa", "")
                 self.datos["personas"][p["email"]] = p
             total = len(self.datos["personas"])
             self.guardar()
@@ -1315,7 +1321,8 @@ def crear_manejador(estado):
                 elif ruta == "/api/cuestionario/ejemplos":
                     res = estado.cargar_ejemplos()
                 elif ruta == "/api/personas/subir":
-                    res = estado.subir_personas(str(cuerpo.get("csv", "")), bool(cuerpo.get("reemplazar")))
+                    res = estado.subir_personas(str(cuerpo.get("csv", "")), bool(cuerpo.get("reemplazar")),
+                                                str(cuerpo.get("departamento") or ""), str(cuerpo.get("empresa") or ""))
                 elif ruta == "/api/personas/anadir":
                     res = estado.anadir_personas(cuerpo.get("correos"), cuerpo.get("nombre"),
                                                  cuerpo.get("departamento"), cuerpo.get("empresa"))
