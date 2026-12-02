@@ -345,7 +345,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 (function(){
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
-var NE={cuestionario:"",titulo:"",asunto:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
+var NE={cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
 var PREF="";
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""},csv:{departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
@@ -708,7 +708,7 @@ function fichaEnvio(e){
     kpi("Respondidos",R.respondidos,pct(R.respondidos,R.total)+" % de participación")+
     (R.notas.length?kpi("Nota media",n1(R.media),pct(R.aprobados,R.notas.length)+" % aprueba (≥ "+e.cuestionario.aprobado+")",tonoNota(R.media,e.cuestionario.aprobado)):"")+'</div>';
   h+='<div class="tarjeta" style="margin-top:14px"><h2>Del envío a la respuesta</h2><p class="ayuda">Cuántas personas llegan a cada paso.</p>'+embudo(fs)+'</div>';
-  h+='<div class="tarjeta" style="margin-top:14px"><h2>Correo enviado</h2><p class="ayuda">Creado el '+fFecha(e.creado)+' · Los enlaces apuntan a '+esc(e.url_base)+'</p><div style="font-size:14px"><b>Asunto:</b> '+esc(e.asunto)+'</div>'+(e.mensaje?'<div style="font-size:14px;color:var(--suave);white-space:pre-line;margin-top:8px">'+esc(e.mensaje)+'</div>':'')+'</div>';
+  h+='<div class="tarjeta" style="margin-top:14px"><h2>Correo enviado</h2><p class="ayuda">Creado el '+fFecha(e.creado)+' · Los enlaces apuntan a '+esc(e.url_base)+'</p><div style="font-size:14px"><b>Asunto:</b> '+esc(e.asunto)+'</div><div style="font-size:14px;margin-top:4px"><b>Asunto del recordatorio:</b> '+esc(e.asunto_recordatorio||"Recordatorio: "+e.asunto)+'</div>'+(e.mensaje?'<div style="font-size:14px;color:var(--suave);white-space:pre-line;margin-top:8px">'+esc(e.mensaje)+'</div>':'')+'</div>';
   h+='<div class="botonera" style="margin-top:14px"><button class="btn principal" type="button" data-accion="ver-respuestas" data-envio="'+e.id+'">Ver quién ha respondido</button><button class="btn" type="button" data-accion="ver-preguntas" data-envio="'+e.id+'">Ver estadísticas por pregunta</button></div>';
   if(D.admin){
     h+='<div class="tarjeta" style="margin-top:14px"><h2>Acciones</h2><p class="ayuda">Solo el administrador ve este bloque.</p><div class="botonera">'+
@@ -716,6 +716,7 @@ function fichaEnvio(e){
       (!e.cerrado&&sinEnviar?'<button class="btn" type="button" data-accion="reintentar" data-envio="'+e.id+'" data-n="'+sinEnviar+'">Reintentar los '+sinEnviar+' correos sin enviar</button>':'')+
       (e.cerrado?'<button class="btn" type="button" data-accion="envio-abrir" data-envio="'+e.id+'">Reabrir</button>':'<button class="btn" type="button" data-accion="envio-cerrar" data-envio="'+e.id+'">Cerrar: no admitir más respuestas</button>')+
       '<button class="btn peligro" type="button" data-accion="envio-borrar" data-envio="'+e.id+'">Borrar el envío</button></div>'+
+      '<div class="botonera" style="margin-top:12px"><label class="campo" style="flex:1;min-width:260px">Asunto del recordatorio<input type="text" id="fe-recordatorio" maxlength="180" value="'+esc(e.asunto_recordatorio||"Recordatorio: "+e.asunto)+'"></label><button class="btn" type="button" data-accion="envio-recordatorio" data-envio="'+e.id+'" style="align-self:flex-end">Guardar asunto</button></div>'+
       '<div class="botonera" style="margin-top:12px"><label class="campo" style="flex:none">Fecha límite<input type="date" id="fe-limite" value="'+esc(e.limite||"")+'"></label><button class="btn" type="button" data-accion="envio-limite" data-envio="'+e.id+'" style="align-self:flex-end">Cambiar fecha</button></div></div>';
   }
   abrirFicha(h);
@@ -740,6 +741,7 @@ function vNuevo(){
   var c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
   if(!NE.tocado.titulo)NE.titulo=c.titulo;
   if(!NE.tocado.asunto)NE.asunto="Cuestionario de ciberseguridad: "+c.titulo;
+  if(!NE.tocado.recordatorio)NE.recordatorio="Recordatorio: "+NE.asunto;
   if(!NE.tocado.mensaje)NE.mensaje=c.tipo==="evaluacion"?"Te pedimos unos minutos para responder a este cuestionario. Al terminar verás tus aciertos y la explicación de cada pregunta.":"Te pedimos unos minutos para responder a esta encuesta. No hay respuestas correctas: nos ayuda a saber dónde hace falta más apoyo.";
   var vis=personasNE(),n=nSel();
   var h=avisos+tarjeta("1. Qué se envía","El cuestionario se copia en el envío: si luego lo editas, este envío no cambia.",
@@ -747,6 +749,7 @@ function vNuevo(){
     '<label class="campo">Nombre del envío (solo lo ves tú)<input type="text" id="ne-titulo" maxlength="160" value="'+esc(NE.titulo)+'"></label>'+
     '<label class="campo">Fecha límite (opcional)<input type="date" id="ne-limite" value="'+esc(NE.limite)+'"></label>'+
     '<label class="campo ancho">Asunto del correo<input type="text" id="ne-asunto" maxlength="180" value="'+esc(NE.asunto)+'"></label>'+
+    '<label class="campo ancho">Asunto del recordatorio<input type="text" id="ne-recordatorio" maxlength="180" value="'+esc(NE.recordatorio)+'"><small>Es el asunto que verá quien no haya respondido cuando le reenvíes el correo. Por ejemplo: «Pendiente: …» o «Recordatorio: …».</small></label>'+
     '<label class="campo ancho">Mensaje del correo<textarea id="ne-mensaje" maxlength="2000">'+esc(NE.mensaje)+'</textarea><small>El correo ya incluye el saludo con el nombre, el botón al cuestionario, la fecha límite y la firma. Escribe <code>{nombre}</code> si quieres repetir el nombre de pila.</small></label></div>');
   var cols=[
     {t:"",h:function(p){return '<input type="checkbox" data-sel="'+esc(p.email)+'"'+(NE.sel[p.email]?" checked":"")+' aria-label="Seleccionar a '+esc(p.nombre)+'">'}},
@@ -911,6 +914,7 @@ document.addEventListener("click",function(ev){
     case "reenviar-uno":accion("api/envio/reenviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
     case "envio-cerrar":accion("api/envio/cambiar",{id:d.envio,accion:"cerrar"},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-abrir":accion("api/envio/cambiar",{id:d.envio,accion:"abrir"},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "envio-recordatorio":accion("api/envio/cambiar",{id:d.envio,accion:"asunto_recordatorio",asunto_recordatorio:$("fe-recordatorio").value},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-limite":accion("api/envio/cambiar",{id:d.envio,accion:"limite",limite:$("fe-limite").value},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-borrar":e=envioPorId(d.envio);confirmar("Borrar el envío","Se borrará «"+e.titulo+"» con todas sus respuestas y sus enlaces dejarán de funcionar.\nNo se puede deshacer.","Borrar",function(){accion("api/envio/cambiar",{id:d.envio,accion:"borrar"},function(){$("ficha").close();if(F.envio===d.envio)F.envio=""; pintar()})},true);break;
     case "ne-marcar":personasNE().forEach(function(p){NE.sel[p.email]=true});pintarTab();break;
@@ -928,7 +932,7 @@ document.addEventListener("click",function(ev){
       accion("api/personas/anadir",DS.man,function(){DS.man.correos="";DS.man.nombre="";pintarTab()});break;
     case "ne-enviar":var n=nSel(),c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
       confirmar("Enviar el cuestionario","Se enviará «"+c.titulo+"» por correo a "+n+" persona"+(n===1?"":"s")+".\nAsunto: "+NE.asunto+(NE.limite?"\nFecha límite: "+fDia(NE.limite):"\nSin fecha límite"),"Enviar ahora",function(){
-        accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
+        accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,asunto_recordatorio:NE.recordatorio,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
     case "c-nuevo":ED=nuevoCuestionario();pintarEditor();break;
     case "c-editar":ED=JSON.parse(JSON.stringify(D.cuestionarios.filter(function(x){return x.id===d.id})[0]));ED.preguntas.forEach(function(p){if(p.tipo==="unica"||p.tipo==="multiple")p.correctas=p.correctas||[]});pintarEditor();break;
     case "c-duplicar":accion("api/cuestionario/duplicar",{id:d.id});break;
@@ -957,7 +961,8 @@ $("contenido").addEventListener("input",function(e){
   if(t.id==="ne-q"){NE.q=t.value;clearTimeout(pintarTab.t);pintarTab.t=setTimeout(function(){pintarTab("ne-q")},220);return}
   if(t.id&&t.id.indexOf("m-")===0&&t.id.slice(2) in DS.man){DS.man[t.id.slice(2)]=t.value;return}
   if(t.id==="c-departamento"||t.id==="c-empresa"){DS.csv[t.id.slice(2)]=t.value;return}
-  if(t.id==="ne-titulo"||t.id==="ne-asunto"||t.id==="ne-mensaje"){var k=t.id.slice(3);NE[k]=t.value;NE.tocado[k]=true}
+  if(t.id==="ne-titulo"||t.id==="ne-asunto"||t.id==="ne-mensaje"||t.id==="ne-recordatorio"){var k=t.id.slice(3);NE[k]=t.value;NE.tocado[k]=true;
+    if(k==="asunto"&&!NE.tocado.recordatorio){NE.recordatorio="Recordatorio: "+NE.asunto;var cr=$("ne-recordatorio");if(cr)cr.value=NE.recordatorio}}
 });
 $("contenido").addEventListener("change",function(e){
   var t=e.target;

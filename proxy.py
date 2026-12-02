@@ -424,7 +424,7 @@ def montar_correo(cfg, envio, d, token, recordatorio=False, prueba=False):
     nombre_pila = (d.get("nombre") or "").split(" ")[0]
     asunto = una_linea(envio["asunto"], 180)
     if recordatorio:
-        asunto = "Recordatorio: " + asunto
+        asunto = una_linea(envio.get("asunto_recordatorio"), 180) or "Recordatorio: " + asunto
     if prueba:
         asunto = "[PRUEBA] " + asunto
     mensaje = (envio.get("mensaje") or "").replace("{nombre}", nombre_pila)
@@ -685,6 +685,7 @@ class Estado:
                 dest.sort(key=lambda x: normalizar(x["nombre"]))
                 envios.append({"id": e["id"], "titulo": e["titulo"], "asunto": e["asunto"], "mensaje": e.get("mensaje", ""),
                                "limite": e.get("limite", ""), "creado": e["creado"], "url_base": e.get("url_base", ""),
+                               "asunto_recordatorio": e.get("asunto_recordatorio", ""),
                                "cerrado": self.cerrado(e), "cierre_manual": e.get("estado") == "cerrado",
                                "cuestionario": e["cuestionario"], "destinatarios": dest})
             c = smtp_config()
@@ -867,6 +868,8 @@ class Estado:
                 "titulo": una_linea(cuerpo.get("titulo"), 160) or c["titulo"],
                 "asunto": una_linea(cuerpo.get("asunto"), 180) or "Cuestionario de ciberseguridad: " + c["titulo"],
                 "mensaje": texto(cuerpo.get("mensaje"), 2000),
+                # Asunto de los reenvíos a quien no ha respondido. Vacío: «Recordatorio: » + el asunto.
+                "asunto_recordatorio": una_linea(cuerpo.get("asunto_recordatorio"), 180),
                 "cuestionario": copy.deepcopy(c), "destinatarios": {},
             }
             for p in personas:
@@ -930,6 +933,10 @@ class Estado:
                         return {"ok": False, "mensaje": "La fecha no es válida."}
                 envio["limite"] = limite
                 mensaje = "Fecha límite cambiada." if limite else "Fecha límite quitada."
+            elif accion == "asunto_recordatorio":
+                envio["asunto_recordatorio"] = una_linea(cuerpo.get("asunto_recordatorio"), 180)
+                mensaje = "Asunto del recordatorio guardado." if envio["asunto_recordatorio"] else \
+                    "Asunto del recordatorio quitado: se usará «Recordatorio: » y el asunto original."
             elif accion == "borrar":
                 for token in envio["destinatarios"]:
                     self.tokens.pop(token, None)
