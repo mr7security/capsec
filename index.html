@@ -587,7 +587,8 @@ function colsRespuestas(){return [
   {t:"Aciertos",num:1,v:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos:null},h:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" / "+f.d.puntuables:""},c:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" de "+f.d.puntuables:""}},
   {t:"Nota",num:1,v:function(f){return f.d.respondido?f.d.nota:null},h:function(f){return f.d.respondido&&f.d.nota!=null?'<b style="color:'+colorTono(tonoNota(f.d.nota,f.e.cuestionario.aprobado))+'">'+n1(f.d.nota)+'</b>':""}},
   {t:"Recordatorios",num:1,v:function(f){return f.d.recordatorios||0}}
-]}
+].concat(D.admin?[{t:"",cls:"acc",h:function(f){var d=f.d;if(d.respondido)return"";if(d.cola)return '<span class="suave">Enviando…</span>';if(f.e.cerrado)return '<span class="suave" title="El envío está cerrado: reábrelo desde su ficha para poder reenviar">Envío cerrado</span>';
+  return '<button class="btn" type="button" data-accion="reenviar-fila" data-envio="'+f.e.id+'" data-id="'+d.id+'" title="'+(d.enviado?"Enviarle otra vez el correo, como recordatorio":"Enviarle el correo")+'">'+(d.enviado?"Reenviar":"Enviar")+'</button>'}}]:[])}
 function vRespuestas(){
   var todas=filas(),cuenta={};todas.forEach(function(f){cuenta[f.est]=(cuenta[f.est]||0)+1});
   var fs=todas.filter(function(f){return(!FEST||f.est===FEST)&&coincide("respuestas",[f.d.nombre,f.d.email,f.d.departamento,f.d.empresa])});
@@ -595,7 +596,7 @@ function vRespuestas(){
   var cols=colsRespuestas().filter(function(c){return c.h||c.v});
   var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:6,d:-1}});
   TABLAS.respuestas.cols=colsRespuestas();
-  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas.",h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
+  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" A quien no ha respondido puedes reenviarle el correo con el botón del final de su fila.":""),h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
 }
 
 function vPreguntas(){
@@ -906,6 +907,7 @@ document.addEventListener("click",function(ev){
     case "ver-respuestas":case "ver-preguntas":$("ficha").close();F.envio=d.envio;FEST="";irA(a==="ver-respuestas"?"respuestas":"preguntas");break;
     case "recordar":confirmar("Enviar recordatorio","Se enviará un correo de recordatorio a "+d.n+" persona(s) que recibieron el cuestionario y no han respondido.","Enviar recordatorio",function(){accion("api/envio/reenviar",{id:d.envio,a:"sin_responder"},function(){fichaEnvio(envioPorId(d.envio))})});break;
     case "reintentar":accion("api/envio/reenviar",{id:d.envio,a:"pendientes"},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "reenviar-fila":b.disabled=true;b.textContent="Enviando…";accion("api/envio/reenviar",{id:d.envio,a:[d.id]}).then(function(){if(TAB==="respuestas")pintarTab()});break;
     case "reenviar-uno":accion("api/envio/reenviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
     case "envio-cerrar":accion("api/envio/cambiar",{id:d.envio,accion:"cerrar"},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-abrir":accion("api/envio/cambiar",{id:d.envio,accion:"abrir"},function(){fichaEnvio(envioPorId(d.envio))});break;

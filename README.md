@@ -47,7 +47,7 @@ qué buscamos medir. Son un punto de partida: se editan desde el panel.
 |---|---|
 | Resumen | Participación, nota media, aprobados, respuestas por día, participación por departamento y preguntas con más fallos |
 | Envíos | Cada envío con su estado y progreso; al pulsar, detalle y acciones (recordatorio, reintentar, cerrar, cambiar fecha, borrar) |
-| Quién ha respondido | Una fila por persona y envío: respondido, abierto sin responder, sin abrir o error de envío; al pulsar, sus respuestas |
+| Quién ha respondido | Una fila por persona y envío: respondido, abierto sin responder, sin abrir o error de envío; al pulsar, sus respuestas. El administrador tiene un botón para reenviar el correo a quien no ha respondido |
 | Preguntas | Aciertos por pregunta y reparto de respuestas de cada opción; comentarios de texto libre |
 | Comparativa | Evolución entre envíos, matrices por departamento y envío, mapa de participación frente a nota |
 | Departamentos | Participación y nota media por departamento y por empresa |
