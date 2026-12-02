@@ -41,6 +41,25 @@ botón desde **Administración → Cuestionarios**:
 Cada uno empieza con una introducción en tres partes: de qué trata, cómo responder y
 qué buscamos medir. Son un punto de partida: se editan desde el panel.
 
+## Certificados
+
+Quien aprueba una evaluación puede recibir un certificado en PDF (A4 apaisado, con el
+logo, su nombre, el cuestionario, la nota, la fecha y un código de verificación). Lo
+genera `certificado.py` sin dependencias externas.
+
+- **Por evaluación**: uno por cada cuestionario aprobado.
+- **Del programa**: uno final para quien apruebe todos los cuestionarios marcados como
+  «forma parte del programa» (en la saga, los niveles 1 a 5). El nombre del programa
+  está en `programa`, en `config.json`.
+- **Cómo llega**: en un correo de enhorabuena, con el PDF adjunto y un botón para volver
+  a descargarlo desde su enlace personal (`/cert/<enlace>.pdf`).
+- **Automático o manual**: al crear un envío se elige si el certificado sale solo cuando
+  alguien aprueba; se puede cambiar después en la ficha del envío. Siempre se puede
+  enviar o reenviar a mano: desde la fila de la persona en «Quién ha respondido», en
+  bloque desde la ficha del envío y, el del programa, desde la pestaña Personas.
+- **Verificación**: `/v/<código>` confirma que un código corresponde a un certificado
+  real. La dirección solo se imprime en el PDF si `url_base` usa un nombre y no una IP.
+
 ## Pestañas
 
 | Pestaña | Qué muestra |
@@ -110,6 +129,7 @@ y se retoma desde la ficha del envío con **Reintentar**.
 - `organizacion`, `firma`, `lema`, `contacto`: textos del correo y del formulario.
 - `aprobado`: nota mínima por defecto para aprobar una evaluación (70).
 - `pausa_envio_segundos`: espera entre correos (1).
+- `programa`: nombre del programa en el certificado final.
 - `min_grupo`: respuestas mínimas para mostrar la nota de un departamento (5).
 - `nombre_servidor`: nombre que se muestra bajo el reloj. Vacío: el nombre de la máquina.
 - `empresas`: nombre de cada sociedad por dominio de correo, para quien no la traiga en el CSV.
@@ -184,3 +204,4 @@ Abre http://localhost:8092
 
 - `/` panel · `/api/datos` JSON · `/api/salud` sin autenticación
 - `/c/<enlace>` formulario · `/api/c/<enlace>` lectura y envío de respuestas
+- `/cert/<enlace>.pdf` certificado de la evaluación · `/cert/<enlace>/saga.pdf` certificado del programa · `/v/<código>` verificación

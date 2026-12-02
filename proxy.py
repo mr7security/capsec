@@ -55,6 +55,8 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import certificado
+
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 ARCHIVO_CONFIG = BASE / "config.json"
@@ -88,6 +90,8 @@ CONFIG_POR_DEFECTO = {
     "pausa_envio_segundos": 1,
     # En las vistas por departamento no se muestra la nota de un grupo con menos respuestas que estas.
     "min_grupo": 5,
+    # Nombre del programa en el certificado final, el de quien aprueba todos los cuestionarios de la saga.
+    "programa": "Programa de concienciación en ciberseguridad",
     # Textos de los correos y del formulario.
     "firma": "Seguridad de la Información",
     "lema": "La defensa empieza y termina en cada uno de nosotros",
@@ -225,6 +229,8 @@ def limpiar_cuestionario(bruto, cfg):
         "mostrar_resultado": bool(bruto.get("mostrar_resultado", True)),
         # Opciones en orden distinto para cada persona (solo tiene sentido en evaluaciones).
         "barajar": bool(bruto.get("barajar", True)) and tipo == "evaluacion",
+        # Cuenta para el certificado final de la saga.
+        "saga": bool(bruto.get("saga")) and tipo == "evaluacion",
         "preguntas": preguntas,
     }, None
 
@@ -521,6 +527,79 @@ def montar_correo(cfg, envio, d, token, recordatorio=False, prueba=False):
     return msg
 
 
+def montar_correo_cert(cfg, envio, d, token, pdf, saga=None):
+    """Correo de enhorabuena con el certificado adjunto y un enlace para volver a descargarlo."""
+    c = smtp_config()
+    nombre_pila = (d.get("nombre") or "").split(" ")[0]
+    firma, lema, contacto = cfg.get("firma", ""), cfg.get("lema", ""), cfg.get("contacto", "")
+    if saga:
+        titulo = cfg.get("programa") or "Programa de concienciación en ciberseguridad"
+        asunto = "Certificado: " + titulo
+        frase = "Has completado el %s: has superado sus %d evaluaciones, con una nota media de %s sobre 100." % (
+            titulo[0].lower() + titulo[1:], saga["total"], certificado.nota_texto(saga["media"]))
+        enlace = envio["url_base"].rstrip("/") + "/cert/" + token + "/saga.pdf"
+        fichero = "certificado-programa.pdf"
+    else:
+        titulo = envio["cuestionario"]["titulo"]
+        asunto = "Certificado: " + titulo
+        frase = "Has superado «%s» con una nota de %s sobre 100." % (titulo, certificado.nota_texto(d.get("nota")))
+        enlace = envio["url_base"].rstrip("/") + "/cert/" + token + ".pdf"
+        fichero = "certificado.pdf"
+    plano = ["Enhorabuena%s:" % (", " + nombre_pila if nombre_pila else ""), "", frase,
+             "Te adjuntamos tu certificado. También puedes descargarlo aquí: " + enlace, ""]
+    plano += [x for x in (firma, lema, "Dudas: " + contacto if contacto else "") if x]
+    hay_logo = LOGOS["/logo-oscuro.png"].exists()
+    cabecera = ('<img src="cid:logo" alt="%s" height="44" style="display:block;border:0;height:44px;color:#FFFFFF;font-family:Segoe UI,Arial,sans-serif;font-size:18px;font-weight:bold">'
+                % escape(cfg.get("organizacion", ""))) if hay_logo else (
+        '<span style="font-size:20px;font-weight:bold;color:#FFFFFF">%s</span>' % escape(cfg.get("organizacion", "")))
+    html = """<!doctype html><html lang="es"><body style="margin:0;padding:0;background:#EEF1F6">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" style="background:#EEF1F6"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%%;background:#FFFFFF;border:1px solid #D5DBE6">
+<tr><td style="background:#1E2A44;padding:18px 28px;border-bottom:4px solid #C49A2A">%(cabecera)s</td></tr>
+<tr><td style="padding:28px 28px 8px;font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#172033">
+<p style="margin:0 0 14px"><strong>Enhorabuena%(saludo)s:</strong></p>
+<p style="margin:0 0 14px">%(frase)s</p>
+<p style="margin:0 0 18px">Te adjuntamos tu certificado en PDF.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr><td bgcolor="#C49A2A" style="background:#C49A2A;border-radius:4px">
+<a href="%(enlace)s" style="display:inline-block;padding:13px 26px;font-family:Segoe UI,Arial,sans-serif;font-size:15px;font-weight:bold;color:#121A2C;text-decoration:none">Ver o descargar el certificado</a></td></tr></table>
+<p style="margin:0 0 14px;font-size:13px;color:#4D5B76">El enlace es personal: no lo reenvíes.</p>
+</td></tr>
+<tr><td style="padding:16px 28px 24px;font-family:Segoe UI,Arial,sans-serif;font-size:13px;line-height:1.5;color:#4D5B76;border-top:1px solid #E4E8F0">
+%(pie)s</td></tr>
+</table></td></tr></table></body></html>""" % {
+        "cabecera": cabecera, "saludo": ", " + escape(nombre_pila) if nombre_pila else "",
+        "frase": escape(frase), "enlace": escape(enlace, quote=True),
+        "pie": "<br>".join(x for x in (
+            "<strong style=\"color:#172033\">%s</strong>" % escape(firma) if firma else "",
+            "<em>%s</em>" % escape(lema) if lema else "",
+            "Dudas: %s" % escape(contacto) if contacto else "") if x),
+    }
+    msg = EmailMessage()
+    msg["Subject"] = una_linea(asunto, 180)
+    msg["From"] = formataddr((c["nombre"] or firma or "", c["remitente"]))
+    msg["To"] = formataddr((una_linea(d.get("nombre"), 120), d["email"]))
+    if c["responder_a"]:
+        msg["Reply-To"] = c["responder_a"]
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=c["remitente"].rsplit("@", 1)[-1] or None)
+    msg["X-Auto-Response-Suppress"] = "OOF, AutoReply"
+    msg.set_content("\n".join(plano))
+    msg.add_alternative(html, subtype="html")
+    if hay_logo:
+        try:
+            msg.get_payload()[1].add_related(LOGOS["/logo-oscuro.png"].read_bytes(), "image", "png",
+                                             cid="<logo>", filename="logo.png", disposition="inline")
+        except OSError:
+            pass
+    msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=fichero)
+    return msg
+
+
+def formato_codigo(digest):
+    c = digest.upper()[:10]
+    return c[:5] + "-" + c[5:]
+
+
 # --------------------------------------------------------------------- estado
 
 class Estado:
@@ -530,23 +609,32 @@ class Estado:
         self.cfg, self.demo = cfg, demo
         self.cerrojo = threading.RLock()
         self.cola = queue.Queue()
-        self.datos = {"cuestionarios": {}, "personas": {}, "envios": {}}
+        self.datos = {"cuestionarios": {}, "personas": {}, "envios": {}, "saga_enviados": {}}
         self.tokens = {}   # enlace personal -> id del envío
+        self.saga_cola = set()   # correos con el certificado final esperando a salir
         if demo:
             self.datos = datos_demo(cfg)
         elif ARCHIVO_ALMACEN.exists():
             try:
                 leido = json.loads(ARCHIVO_ALMACEN.read_text(encoding="utf-8"))
-                for k in self.datos:
+                for k in list(self.datos):
                     if isinstance(leido.get(k), dict):
                         self.datos[k] = leido[k]
+                if isinstance(leido.get("secreto"), str):
+                    self.datos["secreto"] = leido["secreto"]
             except (ValueError, OSError) as e:
                 log("ERROR: no se pudo leer", ARCHIVO_ALMACEN, "-", e)
                 raise SystemExit("No arranco para no pisar los datos. Revisa o aparta data/almacen.json.")
+        self.datos.setdefault("saga_enviados", {})
+        if not self.datos.get("secreto"):
+            self.datos["secreto"] = secrets.token_hex(16)
+            if not demo and ARCHIVO_ALMACEN.exists():
+                self.guardar()
         for eid, envio in self.datos["envios"].items():
             for token, d in envio["destinatarios"].items():
                 self.tokens[token] = eid
                 d["cola"] = False   # lo que quedó a medias al parar el servicio
+                d["cert_cola"] = False
         if not demo and self.rellenar_temas():
             log("Temas de la saga asignados a preguntas que no lo tenían.")
         threading.Thread(target=self.cartero, daemon=True).start()
@@ -558,8 +646,13 @@ class Estado:
         except (OSError, ValueError):
             return 0
         temas = {p["texto"]: p["tema"] for c in saga for p in c.get("preguntas", []) if p.get("tema")}
+        de_saga = {c["titulo"] for c in saga if c.get("saga")}
         n = 0
         with self.cerrojo:
+            for c in self.datos["cuestionarios"].values():
+                if "saga" not in c and c.get("tipo") == "evaluacion":
+                    c["saga"] = c["titulo"] in de_saga
+                    n += 1
             for c in list(self.datos["cuestionarios"].values()) + [e["cuestionario"] for e in self.datos["envios"].values()]:
                 for p in c.get("preguntas", []):
                     if "correctas" in p and not p.get("tema") and p["texto"] in temas:
@@ -591,17 +684,17 @@ class Estado:
                 if d and not d.get("cola") and not d.get("respondido"):
                     d["cola"] = True
                     d["error"] = ""
-                    self.cola.put((envio_id, t))
+                    self.cola.put((envio_id, t, "correo"))
                     n += 1
             self.guardar()
             return n
 
     def cartero(self):
-        """Hilo único que envía los correos de uno en uno."""
+        """Hilo único que envía los correos de uno en uno: cuestionarios, recordatorios y certificados."""
         smtp = None
         while True:
             try:
-                envio_id, token = self.cola.get(timeout=20)
+                envio_id, token, tipo = self.cola.get(timeout=20)
             except queue.Empty:
                 if smtp:
                     try:
@@ -613,16 +706,30 @@ class Estado:
             with self.cerrojo:
                 envio = self.datos["envios"].get(envio_id)
                 d = envio["destinatarios"].get(token) if envio else None
-                if not d or not d.get("cola"):
+                if not d:
                     continue
-                msg = None
-                if not self.demo:
-                    try:
-                        msg = montar_correo(self.cfg, envio, d, token, recordatorio=bool(d.get("enviado")))
-                    except Exception as e:
-                        d["cola"], d["error"] = False, explicar_error_smtp(e)
-                        self.guardar()
-                        continue
+                if tipo == "correo" and not d.get("cola"):
+                    continue
+                msg, fallo = None, ""
+                try:
+                    if tipo == "correo":
+                        if not self.demo:
+                            msg = montar_correo(self.cfg, envio, d, token, recordatorio=bool(d.get("enviado")))
+                    else:
+                        info = self.saga_de(d["email"]) if tipo == "saga" else None
+                        if tipo == "saga" and not info["completa"]:
+                            raise ValueError("La persona ya no tiene la saga completa.")
+                        if tipo == "cert" and not self.aprobado(envio, d):
+                            raise ValueError("La persona no ha aprobado este cuestionario.")
+                        pdf = self.pdf_saga(d["email"], d.get("nombre", ""), envio) if tipo == "saga" else self.pdf_cert(envio, d, token)
+                        if not self.demo:
+                            msg = montar_correo_cert(self.cfg, envio, d, token, pdf, saga=info)
+                except Exception as e:
+                    fallo = explicar_error_smtp(e)
+                if fallo:
+                    self.anotar_envio(tipo, d, fallo)
+                    self.guardar()
+                    continue
             error = ""
             if self.demo:
                 time.sleep(0.05)
@@ -649,20 +756,194 @@ class Estado:
                             break
                         time.sleep(2)
             with self.cerrojo:
-                d["cola"] = False
                 if error:
-                    d["error"] = error
-                    log("AVISO: no se pudo enviar a", d["email"], "-", error)
-                else:
-                    if d.get("enviado"):
-                        d["recordatorios"] = int(d.get("recordatorios", 0)) + 1
-                        d["ultimo_recordatorio"] = ahora()
-                    else:
-                        d["enviado"] = ahora()
-                    d["error"] = ""
+                    log("AVISO: no se pudo enviar a", d["email"], "(%s) -" % tipo, error)
+                self.anotar_envio(tipo, d, error)
                 self.guardar()
             if not self.demo:
                 time.sleep(max(0.0, float(self.cfg.get("pausa_envio_segundos", 1))))
+
+    def anotar_envio(self, tipo, d, error):
+        """Deja constancia de cómo ha ido un correo. Se llama con el cerrojo cogido."""
+        if tipo == "correo":
+            d["cola"] = False
+            if error:
+                d["error"] = error
+            else:
+                if d.get("enviado"):
+                    d["recordatorios"] = int(d.get("recordatorios", 0)) + 1
+                    d["ultimo_recordatorio"] = ahora()
+                else:
+                    d["enviado"] = ahora()
+                d["error"] = ""
+        elif tipo == "cert":
+            d["cert_cola"] = False
+            d["cert_error"] = error
+            if not error:
+                d["cert_enviado"] = ahora()
+        else:
+            self.saga_cola.discard(d["email"])
+            anterior = self.datos["saga_enviados"].get(d["email"], {})
+            self.datos["saga_enviados"][d["email"]] = {"enviado": anterior.get("enviado") if error else ahora(), "error": error}
+
+    # ---- certificados
+
+    def aprobado(self, envio, d):
+        c = envio["cuestionario"]
+        return bool(c["tipo"] == "evaluacion" and d.get("respondido") and d.get("nota") is not None
+                    and d["nota"] >= c.get("aprobado", 70))
+
+    def lista_saga(self):
+        saga = [c for c in self.datos["cuestionarios"].values() if c.get("saga") and c["tipo"] == "evaluacion"]
+        return sorted(saga, key=lambda c: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", normalizar(c["titulo"]))])
+
+    def saga_de(self, email):
+        """Qué cuestionarios de la saga ha aprobado una persona, con su mejor nota en cada uno."""
+        saga, hechos = self.lista_saga(), {}
+        for e in self.datos["envios"].values():
+            for c in saga:
+                if e["cuestionario"].get("id") != c["id"] and e["cuestionario"]["titulo"] != c["titulo"]:
+                    continue
+                for d in e["destinatarios"].values():
+                    if d["email"] == email and self.aprobado(e, d):
+                        mejor = hechos.get(c["id"])
+                        if not mejor or d["nota"] > mejor["nota"]:
+                            hechos[c["id"]] = {"nota": d["nota"], "fecha": d["respondido"]}
+        completa = bool(saga) and len(hechos) == len(saga)
+        return {"total": len(saga), "hechos": len(hechos), "completa": completa,
+                "media": round(sum(h["nota"] for h in hechos.values()) / len(hechos), 1) if hechos else None,
+                "fecha": max((h["fecha"] for h in hechos.values()), default="")}
+
+    def codigo_cert(self, token):
+        return formato_codigo(hashlib.sha256(("cert:" + token).encode()).hexdigest())
+
+    def codigo_saga(self, email):
+        return formato_codigo(hashlib.sha256(("saga:%s:%s" % (self.datos["secreto"], email)).encode()).hexdigest())
+
+    def _pdf(self, envio, codigo, **campos):
+        """En el PDF solo se imprime la dirección de verificación si el servidor tiene nombre, no una IP."""
+        base = (envio.get("url_base") or "").rstrip("/")
+        verificar = ""
+        try:
+            ipaddress.ip_address(urllib.parse.urlparse(base).hostname or "")
+        except ValueError:
+            if base:
+                verificar = "Verificación: %s/v/%s" % (base, codigo.replace("-", ""))
+        try:
+            logo = LOGOS["/logo-oscuro.png"].read_bytes()
+        except OSError:
+            logo = None
+        return certificado.crear_pdf(organizacion=self.cfg.get("organizacion", ""), firma=self.cfg.get("firma", ""),
+                                     lema=self.cfg.get("lema", ""), codigo=codigo, verificar=verificar, logo=logo, **campos)
+
+    def pdf_cert(self, envio, d, token):
+        return self._pdf(envio, self.codigo_cert(token), nombre=d.get("nombre") or d["email"],
+                         antes="ha superado la evaluación", titulo=envio["cuestionario"]["titulo"],
+                         despues="con una nota de %s sobre 100" % certificado.nota_texto(d["nota"]), fecha=d["respondido"])
+
+    def pdf_saga(self, email, nombre, envio):
+        info = self.saga_de(email)
+        return self._pdf(envio, self.codigo_saga(email), nombre=nombre or email, subtitulo="de finalización del programa",
+                         antes="ha completado el", titulo=self.cfg.get("programa") or "Programa de concienciación en ciberseguridad",
+                         despues="al superar sus %d evaluaciones, con una nota media de %s sobre 100" % (
+                             info["total"], certificado.nota_texto(info["media"])), fecha=info["fecha"])
+
+    def certificado_publico(self, token, saga):
+        """PDF para quien abre su enlace personal. Devuelve None si no le corresponde."""
+        with self.cerrojo:
+            envio = self.datos["envios"].get(self.tokens.get(token, ""))
+            d = envio["destinatarios"].get(token) if envio else None
+            if not d:
+                return None
+            if saga:
+                return self.pdf_saga(d["email"], d.get("nombre", ""), envio) if self.saga_de(d["email"])["completa"] else None
+            return self.pdf_cert(envio, d, token) if self.aprobado(envio, d) else None
+
+    def certificado_admin(self, eid, did, saga):
+        with self.cerrojo:
+            envio = self.datos["envios"].get(eid)
+            for token, d in (envio["destinatarios"].items() if envio else ()):
+                if id_destinatario(token) == did:
+                    return self.certificado_publico(token, saga)
+        return None
+
+    def verificar(self, codigo):
+        """Datos de un certificado a partir de su código, o None."""
+        codigo = re.sub(r"[^A-Z0-9]", "", codigo.upper())
+        if len(codigo) != 10:
+            return None
+        codigo = codigo[:5] + "-" + codigo[5:]
+        with self.cerrojo:
+            vistos = {}
+            for e in self.datos["envios"].values():
+                for token, d in e["destinatarios"].items():
+                    vistos.setdefault(d["email"], d.get("nombre", ""))
+                    if self.aprobado(e, d) and hmac.compare_digest(self.codigo_cert(token), codigo):
+                        return {"nombre": d.get("nombre", ""), "titulo": e["cuestionario"]["titulo"],
+                                "nota": d["nota"], "fecha": d["respondido"]}
+            for email, nombre in vistos.items():
+                if hmac.compare_digest(self.codigo_saga(email), codigo):
+                    info = self.saga_de(email)
+                    if info["completa"]:
+                        return {"nombre": nombre, "titulo": self.cfg.get("programa", ""), "nota": info["media"], "fecha": info["fecha"]}
+        return None
+
+    def encolar_cert(self, envio_id, tokens, tipo="cert"):
+        """Se llama con el cerrojo cogido. Devuelve cuántos certificados entran en la cola."""
+        envio, n = self.datos["envios"].get(envio_id), 0
+        for t in tokens:
+            d = envio["destinatarios"].get(t) if envio else None
+            if not d:
+                continue
+            if tipo == "cert":
+                if d.get("cert_cola") or not self.aprobado(envio, d):
+                    continue
+                d["cert_cola"], d["cert_error"] = True, ""
+            else:
+                if d["email"] in self.saga_cola or not self.saga_de(d["email"])["completa"]:
+                    continue
+                self.saga_cola.add(d["email"])
+            self.cola.put((envio_id, t, tipo))
+            n += 1
+        return n
+
+    def enviar_certificados(self, eid, a):
+        """a: 'aprobados' (los que aún no lo tienen) o lista de ids (se reenvía aunque ya lo tengan)."""
+        with self.cerrojo:
+            envio = self.datos["envios"].get(eid)
+            if not envio:
+                return {"ok": False, "mensaje": "Ese envío ya no existe."}
+            if not (self.demo or smtp_config()["configurado"]):
+                return {"ok": False, "mensaje": "El correo no está configurado en el servidor."}
+            elegidos = [t for t, d in envio["destinatarios"].items() if self.aprobado(envio, d) and (
+                (a == "aprobados" and not d.get("cert_enviado")) or (isinstance(a, list) and id_destinatario(t) in a))]
+            n = self.encolar_cert(eid, elegidos)
+            self.guardar()
+        if not n:
+            return {"ok": False, "mensaje": "No hay nadie a quien enviar el certificado."}
+        return {"ok": True, "mensaje": "Se está enviando 1 certificado." if n == 1 else "Se están enviando %d certificados." % n}
+
+    def enviar_saga(self, emails):
+        """emails: lista de correos, o 'todos' para quien la tenga completa y aún no lo haya recibido."""
+        with self.cerrojo:
+            if not (self.demo or smtp_config()["configurado"]):
+                return {"ok": False, "mensaje": "El correo no está configurado en el servidor."}
+            ultimo = {}   # correo -> (fecha, envío, enlace) de su respuesta más reciente
+            for eid, e in self.datos["envios"].items():
+                for token, d in e["destinatarios"].items():
+                    if d.get("respondido") and d["respondido"] > ultimo.get(d["email"], ("",))[0]:
+                        ultimo[d["email"]] = (d["respondido"], eid, token)
+            n = 0
+            for email, (_, eid, token) in ultimo.items():
+                if emails == "todos":
+                    if (self.datos["saga_enviados"].get(email) or {}).get("enviado"):
+                        continue
+                elif email not in emails:
+                    continue
+                n += self.encolar_cert(eid, [token], "saga")
+        if not n:
+            return {"ok": False, "mensaje": "No hay nadie con la saga completa a quien enviar el certificado."}
+        return {"ok": True, "mensaje": "Se está enviando 1 certificado del programa." if n == 1 else "Se están enviando %d certificados del programa." % n}
 
     # ---- lo que ve el panel
 
@@ -677,7 +958,8 @@ class Estado:
                 for token, d in e["destinatarios"].items():
                     fila = {k: d.get(k) for k in ("email", "nombre", "departamento", "empresa", "enviado", "error",
                                                   "abierto", "respondido", "respuestas", "nota", "aciertos",
-                                                  "puntuables", "ultimo_recordatorio")}
+                                                  "puntuables", "ultimo_recordatorio", "cert_enviado", "cert_error")}
+                    fila["cert_cola"] = bool(d.get("cert_cola"))
                     fila["id"] = id_destinatario(token)
                     fila["recordatorios"] = int(d.get("recordatorios", 0))
                     fila["cola"] = bool(d.get("cola"))
@@ -686,6 +968,7 @@ class Estado:
                 envios.append({"id": e["id"], "titulo": e["titulo"], "asunto": e["asunto"], "mensaje": e.get("mensaje", ""),
                                "limite": e.get("limite", ""), "creado": e["creado"], "url_base": e.get("url_base", ""),
                                "asunto_recordatorio": e.get("asunto_recordatorio", ""),
+                               "cert_auto": bool(e.get("cert_auto")),
                                "cerrado": self.cerrado(e), "cierre_manual": e.get("estado") == "cerrado",
                                "cuestionario": e["cuestionario"], "destinatarios": dest})
             c = smtp_config()
@@ -698,6 +981,10 @@ class Estado:
                 "admin_activo": self.demo or bool(clave_admin()),
                 "aprobado": self.cfg.get("aprobado", 70),
                 "min_grupo": max(1, int(self.cfg.get("min_grupo", 5) or 1)),
+                "programa": self.cfg.get("programa", ""),
+                "saga": [{"id": c["id"], "titulo": c["titulo"]} for c in self.lista_saga()],
+                "saga_enviados": dict(self.datos["saga_enviados"]),
+                "saga_cola": sorted(self.saga_cola),
                 "url_base": self.cfg.get("url_base", ""),
                 "correo": {"configurado": self.demo or c["configurado"], "servidor": c["servidor"], "puerto": c["puerto"],
                            "remitente": c["remitente"], "seguridad": c["seguridad"]},
@@ -870,6 +1157,8 @@ class Estado:
                 "mensaje": texto(cuerpo.get("mensaje"), 2000),
                 # Asunto de los reenvíos a quien no ha respondido. Vacío: «Recordatorio: » + el asunto.
                 "asunto_recordatorio": una_linea(cuerpo.get("asunto_recordatorio"), 180),
+                # Enviar el certificado sin intervención a quien apruebe.
+                "cert_auto": bool(cuerpo.get("cert_auto")) and c["tipo"] == "evaluacion",
                 "cuestionario": copy.deepcopy(c), "destinatarios": {},
             }
             for p in personas:
@@ -933,6 +1222,10 @@ class Estado:
                         return {"ok": False, "mensaje": "La fecha no es válida."}
                 envio["limite"] = limite
                 mensaje = "Fecha límite cambiada." if limite else "Fecha límite quitada."
+            elif accion == "cert_auto":
+                envio["cert_auto"] = bool(cuerpo.get("valor")) and envio["cuestionario"]["tipo"] == "evaluacion"
+                mensaje = "Desde ahora el certificado se envía solo a quien apruebe." if envio["cert_auto"] else \
+                    "El certificado ya no se envía automáticamente."
             elif accion == "asunto_recordatorio":
                 envio["asunto_recordatorio"] = una_linea(cuerpo.get("asunto_recordatorio"), 180)
                 mensaje = "Asunto del recordatorio guardado." if envio["asunto_recordatorio"] else \
@@ -1054,6 +1347,10 @@ class Estado:
             if c["tipo"] == "evaluacion":
                 d["aciertos"], d["puntuables"] = aciertos, puntuables
                 d["nota"] = round(100.0 * aciertos / puntuables, 1) if puntuables else None
+            if envio.get("cert_auto") and self.aprobado(envio, d) and (self.demo or smtp_config()["configurado"]):
+                self.encolar_cert(envio["id"], [token])
+                if self.saga_de(d["email"])["completa"] and not (self.datos["saga_enviados"].get(d["email"]) or {}).get("enviado"):
+                    self.encolar_cert(envio["id"], [token], "saga")
             self.guardar()
             return 200, {"ok": True, "resultado": resultado_para_persona(c, d)}
 
@@ -1235,9 +1532,39 @@ def crear_manejador(estado):
                     time.sleep(0.4)
                     return self.json_(404, {"ok": False, "mensaje": "Este enlace no es válido."})
                 return self.json_(200, r)
+            # Certificado: lo abre cada persona con su enlace personal.
+            if ruta.startswith("/cert/") and ruta.endswith(".pdf"):
+                resto = ruta[6:-4]
+                saga = resto.endswith("/saga")
+                pdf = estado.certificado_publico(resto[:-5] if saga else resto, saga)
+                if not pdf:
+                    time.sleep(0.4)
+                    return self.responder(404, "No hay ningún certificado en esta dirección.".encode(), "text/plain; charset=utf-8")
+                return self.responder(200, pdf, "application/pdf", {"Content-Disposition": 'inline; filename="certificado.pdf"'})
+            if ruta.startswith("/v/"):
+                v = estado.verificar(ruta[3:])
+                if not v:
+                    time.sleep(0.4)
+                cuerpo = ("<h1>Certificado válido</h1><p><b>%s</b></p><p>%s</p><p>Nota: %s sobre 100 · %s</p>" % (
+                    escape(v["nombre"]), escape(v["titulo"]), certificado.nota_texto(v["nota"]), certificado.fecha_larga(v["fecha"]))
+                          ) if v else "<h1>Certificado no encontrado</h1><p>Comprueba el código de verificación.</p>"
+                pagina = ('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                          '<meta name="robots" content="noindex"><title>Verificación de certificado</title>'
+                          '<body style="font-family:Segoe UI,Arial,sans-serif;background:#F3F5F9;color:#172033;margin:0">'
+                          '<div style="background:#1E2A44;border-bottom:4px solid #C49A2A;padding:14px 18px"><img src="/logo-oscuro.png" alt="" style="height:42px"></div>'
+                          '<div style="max-width:560px;margin:28px auto;background:#fff;border:1px solid #D5DBE6;border-radius:8px;padding:24px">%s</div></body></html>' % cuerpo)
+                return self.responder(200 if v else 404, pagina.encode("utf-8"), "text/html; charset=utf-8")
             if not self.autorizado():
                 return self.responder(401, b"Acceso restringido", "text/plain; charset=utf-8",
                                       {"WWW-Authenticate": 'Basic realm="Cuestionarios"'})
+            if ruta == "/api/cert.pdf":
+                if not self.es_admin():
+                    return self.responder(403, "Solo el administrador puede ver certificados.".encode(), "text/plain; charset=utf-8")
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                pdf = estado.certificado_admin(q.get("envio", [""])[0], q.get("id", [""])[0], q.get("saga", [""])[0] == "1")
+                if not pdf:
+                    return self.responder(404, "A esta persona no le corresponde ese certificado.".encode(), "text/plain; charset=utf-8")
+                return self.responder(200, pdf, "application/pdf", {"Content-Disposition": 'inline; filename="certificado.pdf"'})
             if ruta in ("/", "/index.html"):
                 return self.fichero(ARCHIVO_HTML, "text/html; charset=utf-8")
             if ruta == "/api/datos":
@@ -1345,6 +1672,11 @@ def crear_manejador(estado):
                     res = estado.reenviar(str(cuerpo.get("id", "")), cuerpo.get("a"))
                 elif ruta == "/api/envio/cambiar":
                     res = estado.cambiar_envio(str(cuerpo.get("id", "")), cuerpo)
+                elif ruta == "/api/cert/enviar":
+                    res = estado.enviar_certificados(str(cuerpo.get("id", "")), cuerpo.get("a"))
+                elif ruta == "/api/cert/saga":
+                    quien = cuerpo.get("emails")
+                    res = estado.enviar_saga(quien if quien == "todos" else [str(x).lower() for x in quien] if isinstance(quien, list) else [])
                 elif ruta == "/api/correo/prueba":
                     res = estado.correo_de_prueba(cuerpo.get("para", ""), self.anfitrion())
                 else:

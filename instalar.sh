@@ -13,7 +13,7 @@ command -v python3 >/dev/null || { echo "Falta python3 (sudo apt install python3
 id -u $NOMBRE >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin $NOMBRE
 
 mkdir -p "$DESTINO/data"
-install -m 644 "$ORIGEN/proxy.py" "$ORIGEN/index.html" "$ORIGEN/formulario.html" "$ORIGEN/ejemplos.json" \
+install -m 644 "$ORIGEN/proxy.py" "$ORIGEN/certificado.py" "$ORIGEN/index.html" "$ORIGEN/formulario.html" "$ORIGEN/ejemplos.json" \
                "$ORIGEN/logo-oscuro.png" "$ORIGEN/logo-claro.png" "$DESTINO/"
 [[ -f "$DESTINO/config.json" ]] || install -m 644 "$ORIGEN/config.ejemplo.json" "$DESTINO/config.json"
 chown -R root:root "$DESTINO"

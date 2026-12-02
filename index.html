@@ -263,6 +263,9 @@ textarea:focus-visible{outline:2px solid var(--oro2);outline-offset:2px}
 .en-fila{font:inherit;font-size:13.5px;color:var(--texto);background:transparent;border:1px solid transparent;border-radius:4px;padding:5px 8px;width:100%;min-width:170px}
 .en-fila:hover{border-color:var(--borde)} .en-fila:focus{background:var(--panel2);border-color:var(--oro)}
 .en-fila::placeholder{color:var(--tenue)}
+td.persona{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+td.persona .correo{overflow:hidden;text-overflow:ellipsis}
+td.envio{white-space:normal;min-width:150px;max-width:230px;line-height:1.3}
 td.acc{text-align:right}
 td.acc .btn{padding:4px 9px;margin-left:4px}
 </style>
@@ -345,7 +348,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 (function(){
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
-var NE={cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
+var NE={cert:false,cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
 var PREF="";
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""},csv:{departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
@@ -355,6 +358,7 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){retur
 function norm(s){return String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
 function p2(n){return String(n).padStart(2,"0")}
 function fFecha(iso){if(!iso)return"";var d=new Date(iso);if(isNaN(d))return"";return p2(d.getDate())+"/"+p2(d.getMonth()+1)+"/"+d.getFullYear()+" "+p2(d.getHours())+":"+p2(d.getMinutes())}
+function fCorta(iso){var t=fFecha(iso);return t?'<span title="'+t+'">'+t.slice(0,5)+" "+t.slice(11)+'</span>':""}
 function fDia(iso){if(!iso)return"";var p=String(iso).slice(0,10).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:""}
 function pct(a,b){return b?Math.round(100*a/b):0}
 function n1(v){return v==null?"–":(Math.round(v*10)/10).toLocaleString("es-ES")}
@@ -390,6 +394,17 @@ function statsPregunta(p,fs){
     if(acierta(p,v))s.aciertos++});
   return s;
 }
+
+/* ----------------------------------------------------------- certificados */
+function aprobo(f){var c=f.e.cuestionario;return c.tipo==="evaluacion"&&!!f.d.respondido&&f.d.nota!=null&&f.d.nota>=c.aprobado}
+function sagaMapa(){
+  if(D._saga)return D._saga;var m={};
+  D.envios.forEach(function(e){D.saga.forEach(function(c){if(e.cuestionario.id!==c.id&&e.cuestionario.titulo!==c.titulo)return;
+    e.destinatarios.forEach(function(d){if(aprobo({d:d,e:e})){(m[d.email]=m[d.email]||{})[c.id]=1}})})});
+  Object.keys(m).forEach(function(k){m[k]=Object.keys(m[k]).length});return D._saga=m}
+function sagaDe(email){var n=sagaMapa()[email]||0;return{hechos:n,total:D.saga.length,completa:D.saga.length>0&&n===D.saga.length}}
+function estadoCert(d){return d.cert_cola?'<span class="eti oro">Enviando…</span>':d.cert_error?'<span class="eti mal" title="'+esc(d.cert_error)+'">Error al enviarlo</span>':d.cert_enviado?'<span class="eti ok" title="Certificado enviado el '+fFecha(d.cert_enviado)+'">Enviado '+fDia(d.cert_enviado).slice(0,5)+'</span>':'<span class="eti tenue">Sin enviar</span>'}
+function enlaceCert(f,saga){return 'api/cert.pdf?envio='+encodeURIComponent(f.e.id)+'&id='+encodeURIComponent(f.d.id)+(saga?"&saga=1":"")}
 
 /* --------------------------------------------------------------- métricas */
 function ordenEnvios(es){return es.slice().sort(function(a,b){return a.creado.localeCompare(b.creado)})}
@@ -576,27 +591,29 @@ function vEnvios(){
 }
 
 function colsRespuestas(){return [
-  {t:"Persona",v:function(f){return f.d.nombre},h:function(f){return esc(f.d.nombre)+'<span class="correo">'+esc(f.d.email)+'</span>'}},
+  {t:"Persona",cls:"persona",v:function(f){return f.d.nombre},h:function(f){return esc(f.d.nombre)+'<span class="correo">'+esc(f.d.email)+'</span>'}},
   {t:"Correo",c:function(f){return f.d.email}},
-  {t:"Departamento",v:function(f){return f.d.departamento||null}},
-  {t:"Empresa",v:function(f){return f.d.empresa||null}},
-  {t:"Envío",v:function(f){return f.e.titulo}},
+  {t:"Departamento",v:function(f){return f.d.departamento||null},c:function(f){return f.d.departamento},h:function(f){return esc(f.d.departamento||"")+(f.d.empresa?'<span class="correo" style="font-family:var(--sans)">'+esc(f.d.empresa)+'</span>':'')}},
+  {t:"Empresa",c:function(f){return f.d.empresa}},
+  {t:"Envío",cls:"envio",unEnvio:1,v:function(f){return f.e.titulo}},
   {t:"Estado",v:function(f){return EST[f.est][0]},h:function(f){return eti(f.est)+(f.d.error&&f.est!=="error"?' <span class="eti mal" title="'+esc(f.d.error)+'">Falló el recordatorio</span>':'')}},
-  {t:"Enviado",v:function(f){return f.d.enviado},h:function(f){return f.d.enviado?fFecha(f.d.enviado):(f.d.error?'<span class="suave" title="'+esc(f.d.error)+'">'+esc(f.d.error)+'</span>':'')},c:function(f){return fFecha(f.d.enviado)}},
-  {t:"Respondido",v:function(f){return f.d.respondido},h:function(f){return fFecha(f.d.respondido)},c:function(f){return fFecha(f.d.respondido)}},
-  {t:"Aciertos",num:1,v:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos:null},h:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" / "+f.d.puntuables:""},c:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" de "+f.d.puntuables:""}},
-  {t:"Nota",num:1,v:function(f){return f.d.respondido?f.d.nota:null},h:function(f){return f.d.respondido&&f.d.nota!=null?'<b style="color:'+colorTono(tonoNota(f.d.nota,f.e.cuestionario.aprobado))+'">'+n1(f.d.nota)+'</b>':""}},
-  {t:"Recordatorios",num:1,v:function(f){return f.d.recordatorios||0}}
-].concat(D.admin?[{t:"",cls:"acc",h:function(f){var d=f.d;if(d.respondido)return"";if(d.cola)return '<span class="suave">Enviando…</span>';if(f.e.cerrado)return '<span class="suave" title="El envío está cerrado: reábrelo desde su ficha para poder reenviar">Envío cerrado</span>';
+  {t:"Enviado",v:function(f){return f.d.enviado},h:function(f){return f.d.enviado?fCorta(f.d.enviado):(f.d.error?'<span class="suave" title="'+esc(f.d.error)+'">No salió</span>':'')},c:function(f){return fFecha(f.d.enviado)}},
+  {t:"Respondido",v:function(f){return f.d.respondido},h:function(f){return fCorta(f.d.respondido)},c:function(f){return fFecha(f.d.respondido)}},
+  {t:"Aciertos",c:function(f){return f.d.respondido&&f.d.aciertos!=null?f.d.aciertos+" de "+f.d.puntuables:""}},
+  {t:"Nota",num:1,v:function(f){return f.d.respondido?f.d.nota:null},h:function(f){return f.d.respondido&&f.d.nota!=null?'<b style="color:'+colorTono(tonoNota(f.d.nota,f.e.cuestionario.aprobado))+'" title="'+f.d.aciertos+' aciertos de '+f.d.puntuables+'">'+n1(f.d.nota)+'</b>':""}},
+  {t:"Record.",num:1,v:function(f){return f.d.recordatorios||0},c:function(f){return f.d.recordatorios||0}},
+  {t:"Certificado",v:function(f){return aprobo(f)?(f.d.cert_enviado||""):null},h:function(f){return aprobo(f)?estadoCert(f.d):""},c:function(f){return aprobo(f)?(f.d.cert_enviado?"Enviado "+fFecha(f.d.cert_enviado):"Sin enviar"):""}}
+].concat(D.admin?[{t:"",cls:"acc",h:function(f){var d=f.d;if(aprobo(f))return d.cert_cola?"":'<button class="btn" type="button" data-accion="cert-fila" data-envio="'+f.e.id+'" data-id="'+d.id+'" title="Enviarle por correo su certificado en PDF">'+(d.cert_enviado?"Reenviar cert.":"Enviar cert.")+'</button>';
+  if(d.respondido)return"";if(d.cola)return '<span class="suave">Enviando…</span>';if(f.e.cerrado)return '<span class="suave" title="El envío está cerrado: reábrelo desde su ficha para poder reenviar">Envío cerrado</span>';
   return '<button class="btn" type="button" data-accion="reenviar-fila" data-envio="'+f.e.id+'" data-id="'+d.id+'" title="'+(d.enviado?"Enviarle otra vez el correo, como recordatorio":"Enviarle el correo")+'">'+(d.enviado?"Reenviar":"Enviar")+'</button>'}}]:[])}
 function vRespuestas(){
   var todas=filas(),cuenta={};todas.forEach(function(f){cuenta[f.est]=(cuenta[f.est]||0)+1});
   var fs=todas.filter(function(f){return(!FEST||f.est===FEST)&&coincide("respuestas",[f.d.nombre,f.d.email,f.d.departamento,f.d.empresa])});
   var sub='<div class="subpestanas">'+[["","Todos",todas.length]].concat(Object.keys(EST).filter(function(k){return cuenta[k]}).map(function(k){return[k,EST[k][0],cuenta[k]]})).map(function(s){return '<button type="button" data-accion="fest" data-v="'+s[0]+'" aria-selected="'+(FEST===s[0])+'">'+esc(s[1])+'<span>'+s[2]+'</span></button>'}).join("")+'</div>';
-  var cols=colsRespuestas().filter(function(c){return c.h||c.v});
-  var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:6,d:-1}});
+  var cols=colsRespuestas().filter(function(c){return(c.h||c.v)&&!(c.unEnvio&&F.envio)}),iResp=cols.map(function(c){return c.t}).indexOf("Respondido");
+  var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:iResp,d:-1}});
   TABLAS.respuestas.cols=colsRespuestas();
-  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" A quien no ha respondido puedes reenviarle el correo con el botón del final de su fila.":""),h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
+  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" Al final de cada fila puedes reenviar el correo a quien no ha respondido y enviar el certificado a quien ha aprobado.":""),h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
 }
 
 function vPreguntas(){
@@ -664,11 +681,14 @@ function vPersonas(){
     {t:"Participación",num:1,v:function(p){return p.part},h:function(p){return mini(p.part)}},
     {t:"Nota media",num:1,v:function(p){return p.media==null?null:Math.round(p.media*10)/10},h:function(p){return p.media==null?'<span class="suave">–</span>':'<b style="color:'+colorTono(tonoNota(p.media,D.aprobado))+'">'+n1(p.media)+'</b>'}},
     {t:"Última respuesta",v:function(p){return p.ultimo},h:function(p){return fFecha(p.ultimo)},c:function(p){return fFecha(p.ultimo)}},
+    {t:"Programa",num:1,sinSaga:1,v:function(p){return sagaDe(p.email).hechos},h:function(p){var g=sagaDe(p.email);return g.completa?'<span class="eti ok">Completo</span>':g.hechos+" de "+g.total},c:function(p){var g=sagaDe(p.email);return g.completa?"Completo":g.hechos+" de "+g.total}},
     {t:"A reforzar",v:function(p){return p.motivo||null},h:function(p){return p.motivo?'<span class="eti aviso">'+esc(p.motivo)+'</span>':''}}
   ];
+  cols=cols.filter(function(c){return !c.sinSaga||D.saga.length});
   var h=tabla("personas",cols.filter(function(c){return c.h||c.v}),ps,{clic:"persona",orden:{i:0,d:1}});TABLAS.personas.cols=cols;
+  var faltanSaga=D.admin?todas.filter(function(p){return sagaDe(p.email).completa&&!(D.saga_enviados[p.email]||{}).enviado&&D.saga_cola.indexOf(p.email)<0}).length:0;
   var sub='<div class="subpestanas"><button type="button" data-accion="pref" data-v="" aria-selected="'+(PREF==="")+'">Todas<span>'+todas.length+'</span></button><button type="button" data-accion="pref" data-v="1" aria-selected="'+(PREF==="1")+'">A reforzar<span>'+nRef+'</span></button></div>';
-  return sub+tarjeta(PREF?"Lista de refuerzo":"Personas",PREF?"Personas con dos o más cuestionarios enviados sin responder, o con alguna evaluación por debajo del aprobado. Pulsa una fila para ver su historial.":"Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas",PREF?"lista-de-refuerzo":"personas"));
+  return sub+tarjeta(PREF?"Lista de refuerzo":"Personas",PREF?"Personas con dos o más cuestionarios enviados sin responder, o con alguna evaluación por debajo del aprobado. Pulsa una fila para ver su historial.":"Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas",PREF?"lista-de-refuerzo":"personas")+(faltanSaga?'<button class="btn principal" type="button" data-accion="saga-todos" data-n="'+faltanSaga+'">Enviar el certificado del programa a '+faltanSaga+'</button>':''));
 }
 
 /* ----------------------------------------------------------------- fichas */
@@ -691,12 +711,18 @@ function fichaRespuesta(f){
     kpi("Respondido",'<span style="font-size:17px">'+(fFecha(d.respondido)||"–")+'</span>',d.abierto&&!d.respondido?"abrió el enlace el "+fFecha(d.abierto):"")+
     (d.respondido&&d.nota!=null?kpi("Nota",n1(d.nota),d.aciertos+" aciertos de "+d.puntuables,tonoNota(d.nota,f.e.cuestionario.aprobado)):"")+'</div>';
   if(d.error)h+='<div class="fuente" style="margin-top:12px"><span class="punto error"></span><div><b>Último error de envío:</b> '+esc(d.error)+'</div></div>';
+  if(aprobo(f))h+='<div class="tarjeta" style="margin-top:12px"><div class="cab"><div><h2>Certificado</h2><p class="ayuda">Ha superado la evaluación (nota de aprobado: '+f.e.cuestionario.aprobado+').</p></div><div class="herr">'+estadoCert(d)+'</div></div>'+
+    (D.admin?'<div class="botonera"><a class="btn" href="'+enlaceCert(f)+'" target="_blank" rel="noopener">Ver el certificado (PDF)</a>'+(d.cert_cola?'':'<button class="btn principal" type="button" data-accion="cert-uno" data-envio="'+f.e.id+'" data-id="'+d.id+'">'+(d.cert_enviado?"Reenviar el certificado":"Enviar el certificado por correo")+'</button>')+'</div>':'')+'</div>';
   if(D.admin&&!d.respondido&&!f.e.cerrado&&!d.cola)h+='<div class="botonera" style="margin-top:12px"><button class="btn" type="button" data-accion="reenviar-uno" data-envio="'+f.e.id+'" data-id="'+d.id+'">'+(d.enviado?"Enviarle un recordatorio":"Volver a enviarle el correo")+'</button></div>';
   abrirFicha(h+respuestasHtml(f));
 }
 function fichaPersona(p){
   var h=cabFicha(p.nombre,esc(p.email)+(p.departamento?" · "+esc(p.departamento):"")+(p.empresa?" · "+esc(p.empresa):""));
   h+='<div class="kpis">'+kpi("Cuestionarios recibidos",p.total,"")+kpi("Respondidos",p.respondidos,p.part+" % de participación")+(p.media!=null?kpi("Nota media",n1(p.media),"en evaluaciones",tonoNota(p.media,D.aprobado)):"")+'</div>';
+  var g=sagaDe(p.email),se=D.saga_enviados[p.email]||{},enCola=D.saga_cola.indexOf(p.email)>=0;
+  if(D.saga.length)h+='<div class="tarjeta" style="margin-top:14px"><div class="cab"><div><h2>'+esc(D.programa||"Programa")+'</h2><p class="ayuda">'+(g.completa?"Ha aprobado las "+g.total+" evaluaciones del programa.":"Ha aprobado "+g.hechos+" de las "+g.total+" evaluaciones del programa.")+'</p></div><div class="herr">'+
+    (g.completa?(enCola?'<span class="eti oro">Enviando…</span>':se.error?'<span class="eti mal" title="'+esc(se.error)+'">Error al enviarlo</span>':se.enviado?'<span class="eti ok">Certificado enviado '+fDia(se.enviado)+'</span>':'<span class="eti tenue">Certificado sin enviar</span>'):'<span class="eti tenue">'+g.hechos+' de '+g.total+'</span>')+'</div></div>'+
+    (g.completa&&D.admin?'<div class="botonera"><a class="btn" href="'+enlaceCert(p.fs[0],true)+'" target="_blank" rel="noopener">Ver el certificado del programa (PDF)</a>'+(enCola?'':'<button class="btn principal" type="button" data-accion="saga-uno" data-email="'+esc(p.email)+'">'+(se.enviado?"Reenviar el certificado del programa":"Enviar el certificado del programa")+'</button>')+'</div>':'')+'</div>';
   p.fs.forEach(function(f){h+='<div class="tarjeta" style="margin-top:14px"><div class="cab"><div><h2>'+esc(f.e.titulo)+'</h2><p class="ayuda">Enviado el '+(fFecha(f.d.enviado)||"–")+(f.d.respondido?" · respondido el "+fFecha(f.d.respondido):"")+(f.d.respondido&&f.d.nota!=null?" · nota "+n1(f.d.nota):"")+'</p></div><div class="herr">'+eti(f.est)+'</div></div>'+respuestasHtml(f)+'</div>'});
   abrirFicha(h);
 }
@@ -711,6 +737,10 @@ function fichaEnvio(e){
   h+='<div class="tarjeta" style="margin-top:14px"><h2>Correo enviado</h2><p class="ayuda">Creado el '+fFecha(e.creado)+' · Los enlaces apuntan a '+esc(e.url_base)+'</p><div style="font-size:14px"><b>Asunto:</b> '+esc(e.asunto)+'</div><div style="font-size:14px;margin-top:4px"><b>Asunto del recordatorio:</b> '+esc(e.asunto_recordatorio||"Recordatorio: "+e.asunto)+'</div>'+(e.mensaje?'<div style="font-size:14px;color:var(--suave);white-space:pre-line;margin-top:8px">'+esc(e.mensaje)+'</div>':'')+'</div>';
   h+='<div class="botonera" style="margin-top:14px"><button class="btn principal" type="button" data-accion="ver-respuestas" data-envio="'+e.id+'">Ver quién ha respondido</button><button class="btn" type="button" data-accion="ver-preguntas" data-envio="'+e.id+'">Ver estadísticas por pregunta</button></div>';
   if(D.admin){
+    var ev=e.cuestionario.tipo==="evaluacion",sinCert=fs.filter(function(f){return aprobo(f)&&!f.d.cert_enviado&&!f.d.cert_cola}).length;
+    if(ev)h+='<div class="tarjeta" style="margin-top:14px"><div class="cab"><div><h2>Certificados</h2><p class="ayuda">'+R.aprobados+' aprobado'+(R.aprobados===1?"":"s")+' · '+(e.cert_auto?"Se envía solo a quien aprueba.":"No se envía solo: lo envías tú.")+'</p></div><div class="herr"><span class="eti '+(e.cert_auto?"ok":"tenue")+'">Automático '+(e.cert_auto?"activado":"desactivado")+'</span></div></div><div class="botonera">'+
+      (sinCert?'<button class="btn principal" type="button" data-accion="cert-todos" data-envio="'+e.id+'" data-n="'+sinCert+'">Enviar el certificado a los '+sinCert+' aprobados que aún no lo tienen</button>':'')+
+      '<button class="btn" type="button" data-accion="cert-auto" data-envio="'+e.id+'" data-v="'+(e.cert_auto?"":"1")+'">'+(e.cert_auto?"Dejar de enviarlo automáticamente":"Enviarlo automáticamente a quien apruebe desde ahora")+'</button></div></div>';
     h+='<div class="tarjeta" style="margin-top:14px"><h2>Acciones</h2><p class="ayuda">Solo el administrador ve este bloque.</p><div class="botonera">'+
       (!e.cerrado&&sinResp?'<button class="btn" type="button" data-accion="recordar" data-envio="'+e.id+'" data-n="'+sinResp+'">Enviar recordatorio a los '+sinResp+' que no han respondido</button>':'')+
       (!e.cerrado&&sinEnviar?'<button class="btn" type="button" data-accion="reintentar" data-envio="'+e.id+'" data-n="'+sinEnviar+'">Reintentar los '+sinEnviar+' correos sin enviar</button>':'')+
@@ -750,7 +780,8 @@ function vNuevo(){
     '<label class="campo">Fecha límite (opcional)<input type="date" id="ne-limite" value="'+esc(NE.limite)+'"></label>'+
     '<label class="campo ancho">Asunto del correo<input type="text" id="ne-asunto" maxlength="180" value="'+esc(NE.asunto)+'"></label>'+
     '<label class="campo ancho">Asunto del recordatorio<input type="text" id="ne-recordatorio" maxlength="180" value="'+esc(NE.recordatorio)+'"><small>Es el asunto que verá quien no haya respondido cuando le reenvíes el correo. Por ejemplo: «Pendiente: …» o «Recordatorio: …».</small></label>'+
-    '<label class="campo ancho">Mensaje del correo<textarea id="ne-mensaje" maxlength="2000">'+esc(NE.mensaje)+'</textarea><small>El correo ya incluye el saludo con el nombre, el botón al cuestionario, la fecha límite y la firma. Escribe <code>{nombre}</code> si quieres repetir el nombre de pila.</small></label></div>');
+    '<label class="campo ancho">Mensaje del correo<textarea id="ne-mensaje" maxlength="2000">'+esc(NE.mensaje)+'</textarea><small>El correo ya incluye el saludo con el nombre, el botón al cuestionario, la fecha límite y la firma. Escribe <code>{nombre}</code> si quieres repetir el nombre de pila.</small></label></div>'+
+    (c.tipo==="evaluacion"?'<label class="marca-c" style="margin-top:12px"><input type="checkbox" id="ne-cert"'+(NE.cert?" checked":"")+'> Enviar el certificado automáticamente a quien apruebe (nota de '+c.aprobado+' o más)</label>':''));
   var cols=[
     {t:"",h:function(p){return '<input type="checkbox" data-sel="'+esc(p.email)+'"'+(NE.sel[p.email]?" checked":"")+' aria-label="Seleccionar a '+esc(p.nombre)+'">'}},
     {t:"Persona",v:function(p){return p.nombre},h:function(p){return esc(p.nombre)+'<span class="correo">'+esc(p.email)+'</span>'}},
@@ -828,7 +859,7 @@ function vCorreo(){
 }
 
 /* ----------------------------------------------------- editor de cuestionario */
-function nuevoCuestionario(){return{titulo:"",descripcion:"",tipo:"evaluacion",aprobado:D.aprobado,mostrar_resultado:true,barajar:true,preguntas:[nuevaPregunta()]}}
+function nuevoCuestionario(){return{titulo:"",descripcion:"",tipo:"evaluacion",aprobado:D.aprobado,mostrar_resultado:true,barajar:true,saga:false,preguntas:[nuevaPregunta()]}}
 function nuevaPregunta(){return{texto:"",tipo:"unica",opciones:["",""],correctas:[],explicacion:"",min:"Nada",max:"Mucho"}}
 function pintarEditor(){
   var c=ED,ev=c.tipo==="evaluacion";
@@ -838,6 +869,7 @@ function pintarEditor(){
     '<label class="campo">Tipo<select data-ed="tipo"><option value="evaluacion"'+(ev?" selected":"")+'>Evaluación: hay respuestas correctas y nota</option><option value="encuesta"'+(ev?"":" selected")+'>Encuesta: sin respuestas correctas</option></select></label>'+
     (ev?'<label class="campo">Nota para aprobar (0 a 100)<input type="number" data-ed="aprobado" min="0" max="100" value="'+esc(c.aprobado)+'"></label>':'')+'</div>';
   if(ev)h+='<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><label class="marca-c"><input type="checkbox" data-ed="mostrar_resultado"'+(c.mostrar_resultado!==false?" checked":"")+'> Al terminar, enseñar a la persona sus aciertos y las explicaciones</label>'+
+    '<label class="marca-c"><input type="checkbox" data-ed="saga"'+(c.saga?" checked":"")+'> Forma parte del programa: hay que aprobarla para recibir el certificado final</label>'+
     '<label class="marca-c"><input type="checkbox" data-ed="barajar"'+(c.barajar!==false?" checked":"")+'> Mostrar las opciones en orden distinto a cada persona (desmárcalo si usas «todas las anteriores»)</label></div>';
   c.preguntas.forEach(function(p,i){
     h+='<div class="tarjeta ed-p" style="margin-top:14px"><div class="ed-cab"><b>PREGUNTA '+(i+1)+'</b><div class="botonera"><select data-edp="tipo" data-i="'+i+'" aria-label="Tipo de pregunta">'+opciones([{v:"unica",t:"Una respuesta"},{v:"multiple",t:"Varias respuestas"},{v:"escala",t:"Escala del 1 al 5"},{v:"texto",t:"Texto libre"}],p.tipo)+'</select>'+
@@ -911,6 +943,12 @@ document.addEventListener("click",function(ev){
     case "recordar":confirmar("Enviar recordatorio","Se enviará un correo de recordatorio a "+d.n+" persona(s) que recibieron el cuestionario y no han respondido.","Enviar recordatorio",function(){accion("api/envio/reenviar",{id:d.envio,a:"sin_responder"},function(){fichaEnvio(envioPorId(d.envio))})});break;
     case "reintentar":accion("api/envio/reenviar",{id:d.envio,a:"pendientes"},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "reenviar-fila":b.disabled=true;b.textContent="Enviando…";accion("api/envio/reenviar",{id:d.envio,a:[d.id]}).then(function(){if(TAB==="respuestas")pintarTab()});break;
+    case "cert-fila":b.disabled=true;b.textContent="Enviando…";accion("api/cert/enviar",{id:d.envio,a:[d.id]}).then(function(){if(TAB==="respuestas")pintarTab()});break;
+    case "cert-uno":accion("api/cert/enviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
+    case "cert-todos":confirmar("Enviar certificados","Se enviará por correo el certificado en PDF a "+d.n+" persona(s) que han aprobado y aún no lo tienen.","Enviar certificados",function(){accion("api/cert/enviar",{id:d.envio,a:"aprobados"},function(){fichaEnvio(envioPorId(d.envio))})});break;
+    case "cert-auto":accion("api/envio/cambiar",{id:d.envio,accion:"cert_auto",valor:!!d.v},function(){fichaEnvio(envioPorId(d.envio))});break;
+    case "saga-uno":accion("api/cert/saga",{emails:[d.email]},function(){$("ficha").close()});break;
+    case "saga-todos":confirmar("Enviar el certificado del programa","Se enviará el certificado final a "+d.n+" persona(s) que han aprobado todas las evaluaciones del programa y aún no lo tienen.","Enviar certificados",function(){accion("api/cert/saga",{emails:"todos"})});break;
     case "reenviar-uno":accion("api/envio/reenviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
     case "envio-cerrar":accion("api/envio/cambiar",{id:d.envio,accion:"cerrar"},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-abrir":accion("api/envio/cambiar",{id:d.envio,accion:"abrir"},function(){fichaEnvio(envioPorId(d.envio))});break;
@@ -931,8 +969,8 @@ document.addEventListener("click",function(ev){
     case "p-anadir":if(!DS.man.correos.trim()){aviso("Escribe al menos un correo.",true);break}
       accion("api/personas/anadir",DS.man,function(){DS.man.correos="";DS.man.nombre="";pintarTab()});break;
     case "ne-enviar":var n=nSel(),c=D.cuestionarios.filter(function(x){return x.id===NE.cuestionario})[0];
-      confirmar("Enviar el cuestionario","Se enviará «"+c.titulo+"» por correo a "+n+" persona"+(n===1?"":"s")+".\nAsunto: "+NE.asunto+(NE.limite?"\nFecha límite: "+fDia(NE.limite):"\nSin fecha límite"),"Enviar ahora",function(){
-        accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,asunto_recordatorio:NE.recordatorio,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
+      confirmar("Enviar el cuestionario","Se enviará «"+c.titulo+"» por correo a "+n+" persona"+(n===1?"":"s")+".\nAsunto: "+NE.asunto+(NE.limite?"\nFecha límite: "+fDia(NE.limite):"\nSin fecha límite")+(c.tipo==="evaluacion"?"\nCertificado automático al aprobar: "+(NE.cert?"sí":"no"):""),"Enviar ahora",function(){
+        accion("api/envio/crear",{cuestionario:NE.cuestionario,titulo:NE.titulo,asunto:NE.asunto,asunto_recordatorio:NE.recordatorio,cert_auto:NE.cert,mensaje:NE.mensaje,limite:NE.limite,emails:D.personas.filter(function(p){return NE.sel[p.email]}).map(function(p){return p.email})},function(j){NE.sel={};NE.tocado={};NE.limite="";F.envio="";irA("envios")})});break;
     case "c-nuevo":ED=nuevoCuestionario();pintarEditor();break;
     case "c-editar":ED=JSON.parse(JSON.stringify(D.cuestionarios.filter(function(x){return x.id===d.id})[0]));ED.preguntas.forEach(function(p){if(p.tipo==="unica"||p.tipo==="multiple")p.correctas=p.correctas||[]});pintarEditor();break;
     case "c-duplicar":accion("api/cuestionario/duplicar",{id:d.id});break;
@@ -972,6 +1010,7 @@ $("contenido").addEventListener("change",function(e){
   if(t.dataset.dsel){if(t.checked)DS.sel[t.dataset.dsel]=true;else delete DS.sel[t.dataset.dsel];var m=nSelDS();$("ds-n").textContent=m+" marcado"+(m===1?"":"s");$("ds-b-mover").disabled=$("ds-b-quitar").disabled=!m;return}
   if(t.id==="ne-cuestionario"){NE.cuestionario=t.value;pintarTab()}
   else if(t.id==="ne-limite")NE.limite=t.value;
+  else if(t.id==="ne-cert")NE.cert=t.checked;
   else if(t.id==="ne-emp"){NE.emp=t.value;pintarTab()}
   else if(t.id==="ne-dep"){NE.dep=t.value;pintarTab()}
 });
@@ -1009,7 +1048,7 @@ function cargar(silencio){
     D=j;$("error").style.display="none";
     var ocupado=$("dlg-editor").open||$("dlg-conf").open||(silencio&&(TAB==="admin"||$("ficha").open||document.activeElement&&document.activeElement.matches("input[type=search]")));
     if(!ocupado)pintar();
-    var cola=D.envios.some(function(e){return e.destinatarios.some(function(d){return d.cola})});
+    var cola=D.saga_cola.length>0||D.envios.some(function(e){return e.destinatarios.some(function(d){return d.cola||d.cert_cola})});
     clearTimeout(sondeo);if(cola)sondeo=setTimeout(function(){cargar(true)},3000);
   }).catch(function(e){$("error").style.display="block";$("error").textContent="No se pudieron cargar los datos ("+e.message+"). Comprueba que el servicio está en marcha."});
 }

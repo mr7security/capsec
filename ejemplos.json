@@ -73,6 +73,7 @@
     "tipo": "evaluacion",
     "aprobado": 70,
     "mostrar_resultado": true,
+    "saga": true,
     "preguntas": [
       {
         "texto": "Te levantas del puesto para ir a una reunión de diez minutos. ¿Qué haces con el ordenador?",
@@ -202,6 +203,7 @@
     "tipo": "evaluacion",
     "aprobado": 70,
     "mostrar_resultado": true,
+    "saga": true,
     "preguntas": [
       {
         "texto": "¿Cuáles de estas son señales de que un correo puede ser un engaño? Marca todas las que correspondan.",
@@ -363,6 +365,7 @@
     "tipo": "evaluacion",
     "aprobado": 70,
     "mostrar_resultado": true,
+    "saga": true,
     "preguntas": [
       {
         "texto": "¿Cuál de estas direcciones pertenece de verdad a Microsoft?",
@@ -523,6 +526,7 @@
     "tipo": "evaluacion",
     "aprobado": 70,
     "mostrar_resultado": true,
+    "saga": true,
     "preguntas": [
       {
         "texto": "Un proveedor habitual te escribe para avisar de que ha cambiado de cuenta bancaria y pide que la próxima factura se pague en la nueva. ¿Qué haces?",
@@ -684,6 +688,7 @@
     "tipo": "evaluacion",
     "aprobado": 70,
     "mostrar_resultado": true,
+    "saga": true,
     "preguntas": [
       {
         "texto": "Te llama un directivo. Reconoces su voz. Te pide un pago urgente a una cuenta nueva y dice que luego te manda el correo. ¿Qué haces?",
