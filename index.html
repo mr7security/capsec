@@ -467,6 +467,41 @@ function vComparativa(){
   h+=tarjeta("Participación frente a nota","Cada punto es un departamento, con todos los envíos filtrados juntos.",mapa(grupos(filas(es),"departamento")));
   return h;
 }
+function abrirInformeGerencia(){
+  var es=ordenEnvios(enviosVistos()),fs=filas(),R=resumen(fs);
+  if(!fs.length){aviso("No hay datos con estos filtros.",true);return}
+  var alcance=es.length===1?es[0].titulo:"Todos los envíos ("+es.length+")",filtro=[F.empresa,F.dep].filter(Boolean).join(" · "),varios=es.length>1;
+  var porNombre=function(a,b){return a.d.nombre.localeCompare(b.d.nombre,"es")||a.e.creado.localeCompare(b.e.creado)};
+  var deps={};fs.forEach(function(f){var k=f.d.departamento||"Sin departamento";(deps[k]=deps[k]||[]).push(f)});
+  var nombres=Object.keys(deps).sort(function(a,b){return a==="Sin departamento"?1:b==="Sin departamento"?-1:a.localeCompare(b,"es")});
+  var caja=function(r,v,n){return '<div class="k"><div class="r">'+r+'</div><div class="v">'+v+'</div><div class="n">'+n+'</div></div>'};
+  var tabla=function(cab,filasT,anchos){return '<table><thead><tr>'+cab.map(function(c,i){return '<th'+(anchos&&anchos[i]?' style="width:'+anchos[i]+'"':'')+'>'+c+'</th>'}).join("")+'</tr></thead><tbody>'+filasT.map(function(f){return '<tr>'+f.map(function(c){return '<td>'+c+'</td>'}).join("")+'</tr>'}).join("")+'</tbody></table>'};
+  var resultado=function(f){if(f.e.cuestionario.tipo!=="evaluacion"||f.d.nota==null)return '<span class="gris">Encuesta, sin nota</span>';return aprobo(f)?'<span class="ok">Aprobado</span>':'<span class="mal">No aprobado</span>'};
+  var situacion=function(f){return f.est==="error"||f.est==="sin_enviar"?'<span class="mal">El correo no le llegó</span>':f.est==="cola"?"Enviándose":f.d.abierto?"Abrió el enlace y no terminó":"No ha abierto el enlace"};
+  var h='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe para Gerencia · Cuestionarios de ciberseguridad</title><style>'+
+    'body{font-family:Segoe UI,Arial,sans-serif;color:#172033;margin:0;background:#EEF1F6}.hoja{max-width:860px;margin:20px auto;background:#fff;padding:34px 40px;border:1px solid #D5DBE6}'+
+    'header{display:flex;gap:18px;align-items:center;border-bottom:3px solid #C49A2A;padding-bottom:14px;margin-bottom:6px}header img{height:52px}h1{font-size:21px;margin:0}'+
+    'h2{font-size:17px;margin:26px 0 4px;color:#1E2A44;border-bottom:2px solid #1E2A44;padding-bottom:5px}h3{font-size:13.5px;margin:16px 0 6px;color:#1E2A44}'+
+    '.sub{font-size:13px;color:#4D5B76;margin-top:3px}.ks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}.k{border:1px solid #D5DBE6;border-top:3px solid #C49A2A;padding:10px 12px}.k .r{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:#4D5B76}.k .v{font-size:24px;font-weight:700;margin-top:4px}.k .n{font-size:11.5px;color:#4D5B76;margin-top:3px}'+
+    'table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.2px;color:#4D5B76;border-bottom:1px solid #1E2A44;padding:6px 8px;overflow-wrap:anywhere}td{padding:6px 8px;border-bottom:1px solid #E4E8F0;vertical-align:top;overflow-wrap:anywhere}'+
+    '.correo{display:block;font-size:11px;color:#7A869C}.ok{color:#1F7A4F;font-weight:600}.mal{color:#B93A2E;font-weight:600}.gris{color:#7A869C}.nota{font-weight:700}.resumen-dep{font-size:12.5px;color:#4D5B76;margin:0 0 4px}'+
+    'p{font-size:12.5px;color:#4D5B76;margin:6px 0}.vacio{font-size:12.5px;color:#7A869C;font-style:italic;margin:4px 0 0}.pie{margin-top:24px;font-size:11px;color:#7A869C;border-top:1px solid #E4E8F0;padding-top:10px}'+
+    '.barra{margin:0 auto;max-width:860px;text-align:right;padding:12px 0 0}.barra button{font:inherit;font-weight:600;background:#C49A2A;border:0;border-radius:4px;padding:9px 18px;cursor:pointer}'+
+    '@media print{body{background:#fff}.hoja{border:0;margin:0;padding:0;max-width:none}.barra{display:none}h2,h3{break-after:avoid}tr{break-inside:avoid}.dep{break-before:page}thead{display:table-header-group}}</style></head><body>'+
+    '<div class="barra"><button onclick="window.print()">Imprimir o guardar como PDF</button></div><div class="hoja"><header><img src="'+location.origin+'/logo-claro.png" alt=""><div><h1>Cuestionarios de ciberseguridad</h1><div class="sub">Informe para Gerencia · '+esc(alcance)+(filtro?" · "+esc(filtro):"")+' · '+fDia(D.generado)+'</div></div></header>';
+  h+='<div class="ks">'+caja("Destinatarios",R.total,es.length+" envío"+(es.length===1?"":"s")+" · "+nombres.length+" departamento"+(nombres.length===1?"":"s"))+caja("Han respondido",R.respondidos,pct(R.respondidos,R.total)+" % de participación")+caja("Sin responder",R.total-R.respondidos,pct(R.total-R.respondidos,R.total)+" % del total")+caja("Nota media",R.media==null?"–":n1(R.media),R.notas.length?R.aprobados+" aprobados de "+R.notas.length:"sin evaluaciones")+'</div>';
+  if(varios)h+='<p>Cada persona cuenta una vez por cada cuestionario que se le ha enviado.</p>';
+  h+='<h2>Resumen por departamento</h2>'+tabla(["Departamento","Personas","Responden","Faltan","Participación","Nota media","Aprobados"],nombres.map(function(k){var r=resumen(deps[k]);return[esc(k),r.total,r.respondidos,r.total-r.respondidos,pct(r.respondidos,r.total)+" %",r.media==null?"–":n1(r.media),r.notas.length?r.aprobados+" de "+r.notas.length:"–"]}),["28%","11%","12%","10%","14%","12%","13%"]);
+  nombres.forEach(function(k){
+    var g=deps[k],r=resumen(g),si=g.filter(function(f){return f.d.respondido}).sort(porNombre),no=g.filter(function(f){return !f.d.respondido}).sort(porNombre);
+    h+='<div class="dep"><h2>'+esc(k)+'</h2><p class="resumen-dep">'+r.total+' destinatario'+(r.total===1?"":"s")+' · '+r.respondidos+' han respondido ('+pct(r.respondidos,r.total)+' %) · '+(r.total-r.respondidos)+' sin responder'+(r.media!=null?' · nota media '+n1(r.media):'')+'</p>';
+    h+='<h3>Han respondido ('+si.length+')</h3>'+(si.length?tabla(["Persona"].concat(varios?["Cuestionario"]:[],["Respondió el","Nota","Resultado"]),si.map(function(f){return[esc(f.d.nombre)+'<span class="correo">'+esc(f.d.email)+'</span>'].concat(varios?[esc(f.e.titulo)]:[],[fDia(f.d.respondido),f.d.nota==null?'<span class="gris">–</span>':'<span class="nota">'+n1(f.d.nota)+'</span>',resultado(f)])}),varios?["30%","30%","14%","9%","17%"]:["46%","18%","12%","24%"]):'<div class="vacio">Nadie ha respondido todavía.</div>');
+    h+='<h3>No han respondido ('+no.length+')</h3>'+(no.length?tabla(["Persona"].concat(varios?["Cuestionario"]:[],["Enviado el","Recordatorios","Situación"]),no.map(function(f){return[esc(f.d.nombre)+'<span class="correo">'+esc(f.d.email)+'</span>'].concat(varios?[esc(f.e.titulo)]:[],[fDia(f.d.enviado)||"–",f.d.recordatorios||0,situacion(f)])}),varios?["28%","28%","12%","12%","20%"]:["44%","14%","14%","28%"]):'<div class="vacio">Todos han respondido.</div>');
+    h+='</div>';
+  });
+  h+='<div class="pie">Contiene datos personales y resultados individuales: uso interno, no reenviar. Nota sobre 100; aprobado según la nota mínima de cada cuestionario. '+esc(D.organizacion||"")+' · Seguridad de la Información · Generado el '+fFecha(D.generado)+'</div></div></body></html>';
+  var w=window.open("","_blank");if(!w){aviso("El navegador ha bloqueado la ventana del informe. Permite las ventanas emergentes para esta página.",true);return}w.document.write(h);w.document.close();
+}
 function abrirInforme(){
   var es=ordenEnvios(enviosVistos()),fs=filas(),R=resumen(fs),ts=statsTemas(es),deps=grupos(fs,"departamento").sort(function(a,b){return a.nombre.localeCompare(b.nombre,"es")});
   var fallos=[];es.forEach(function(e){if(e.cuestionario.tipo!=="evaluacion")return;var fe=filas([e]);e.cuestionario.preguntas.forEach(function(p){if(!p.correctas)return;var s=statsPregunta(p,fe);if(s.n)fallos.push({p:p,s:s,f:100-pct(s.aciertos,s.n),ec:errorComun(p,s)})})});fallos.sort(function(a,b){return b.f-a.f});
@@ -551,7 +586,7 @@ function vResumen(){
   if(es.length===1){var pa=anterior(es[0],false),pn=anterior(es[0],true);
     if(pa){var ra=resumen(filas([pa]));if(ra.total)dPart='<div class="comp">'+delta(pct(R.respondidos,R.total)-pct(ra.respondidos,ra.total)," pts")+' frente a «'+esc(pa.titulo)+'»</div>'}
     if(pn&&R.media!=null){var rn=resumen(filas([pn]));if(rn.media!=null)dNota='<div class="comp">'+delta(R.media-rn.media)+' frente a «'+esc(pn.titulo)+'»</div>'}}
-  var h='<div class="botonera" style="justify-content:flex-end"><button class="btn" type="button" data-accion="informe">Resumen para Dirección (imprimir o PDF)</button></div><div class="kpis">'+
+  var h='<div class="botonera" style="justify-content:flex-end"><button class="btn principal" type="button" data-accion="informe-gerencia">Informe para Gerencia: quién ha respondido y notas</button><button class="btn" type="button" data-accion="informe">Resumen para Dirección, sin nombres</button></div><div class="kpis">'+
     kpi("Envíos",es.length,es.length===1?esc(es[0].titulo):"cuestionarios enviados","oro")+
     kpi("Destinatarios",R.total,R.enviados+" correos entregados"+(R.cola?" · "+R.cola+" en cola":""))+
     kpi("Han respondido",R.respondidos,pct(R.respondidos,R.total)+" % de participación"+dPart,pct(R.respondidos,R.total)>=70?"ok":pct(R.respondidos,R.total)>=40?"aviso":"mal")+
@@ -937,6 +972,7 @@ document.addEventListener("click",function(ev){
     case "fest":FEST=d.v;pintarTab();break;
     case "pref":PREF=d.v;pintarTab();break;
     case "informe":abrirInforme();break;
+    case "informe-gerencia":abrirInformeGerencia();break;
     case "sub":SUB=d.v;pintarTab();break;
     case "cerrar-ficha":$("ficha").close();break;
     case "ver-respuestas":case "ver-preguntas":$("ficha").close();F.envio=d.envio;FEST="";irA(a==="ver-respuestas"?"respuestas":"preguntas");break;

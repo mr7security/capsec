@@ -82,6 +82,7 @@ Lectura de las métricas:
 - **Lista de refuerzo** (pestaña Personas): quien tiene dos o más cuestionarios sin responder o alguna evaluación por debajo del aprobado.
 - **Cuánto tardan en responder** y cuántas respuestas llegan tras un recordatorio.
 - **Resumen para Dirección**: página imprimible o PDF, sin nombres, con lo que haya filtrado en ese momento.
+- **Informe para Gerencia**: página imprimible o PDF con nombres. Resumen por departamento y, para cada uno, quién ha respondido con su nota y quién no ha respondido. Respeta los filtros: con un departamento elegido sale solo el suyo.
 - **Grupos pequeños**: la nota de un departamento no se muestra si tiene menos respuestas que `min_grupo` (5).
 
 Filtros comunes: envío, empresa y departamento. Todas las tablas se exportan a CSV
