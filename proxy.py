@@ -1171,6 +1171,54 @@ class Estado:
         log("Envío creado:", envio["titulo"], "-", n, "destinatarios")
         return {"ok": True, "mensaje": "Envío creado. %s." % frase_envio(n), "id": eid}
 
+    def repetir_envios(self, grupos, host):
+        """Crea un envío nuevo, copia de otro, para las personas indicadas: quien no aprobó o no respondió
+        y ya no puede hacerlo con su enlace. grupos: [{"envio": id del envío de origen, "emails": [...]}]."""
+        if not isinstance(grupos, list) or not grupos:
+            return {"ok": False, "mensaje": "No hay a quién hacer un envío nuevo."}
+        with self.cerrojo:
+            if not (self.demo or smtp_config()["configurado"]):
+                return {"ok": False, "mensaje": "El correo no está configurado en el servidor (SMTP_SERVIDOR y SMTP_REMITENTE)."}
+            url_base = (self.cfg.get("url_base") or "").strip() or "http://" + host
+            creados, personas_total = [], 0
+            for g in grupos[:50]:
+                origen = self.datos["envios"].get(str((g or {}).get("envio") or ""))
+                if not origen:
+                    continue
+                pedidos = {str(x).lower() for x in (g.get("emails") if isinstance(g.get("emails"), list) else [])}
+                gente = {}
+                for d in origen["destinatarios"].values():
+                    if d["email"] in pedidos:
+                        actual = self.datos["personas"].get(d["email"]) or {}
+                        gente[d["email"]] = {"email": d["email"], "nombre": actual.get("nombre") or d.get("nombre", ""),
+                                             "departamento": actual.get("departamento") or d.get("departamento", ""),
+                                             "empresa": actual.get("empresa") or d.get("empresa", "")}
+                if not gente:
+                    continue
+                base = re.sub(r" · nuevo intento( \d+)?$", "", origen["titulo"])
+                previos = sum(1 for e in self.datos["envios"].values() if e["titulo"].startswith(base + " · nuevo intento"))
+                eid = secrets.token_hex(4)
+                envio = {"id": eid, "creado": ahora(), "estado": "activo", "url_base": url_base, "limite": "",
+                         "titulo": (base + " · nuevo intento" + (" %d" % (previos + 1) if previos else ""))[:160],
+                         "asunto": origen["asunto"], "mensaje": origen.get("mensaje", ""),
+                         "asunto_recordatorio": origen.get("asunto_recordatorio", ""),
+                         "cert_auto": bool(origen.get("cert_auto")), "repite": origen["id"],
+                         "cuestionario": copy.deepcopy(origen["cuestionario"]), "destinatarios": {}}
+                for p in gente.values():
+                    token = secrets.token_urlsafe(18)
+                    envio["destinatarios"][token] = dict(p, enviado=None, error="", cola=False, recordatorios=0,
+                                                         abierto=None, respondido=None, respuestas=None, nota=None)
+                    self.tokens[token] = eid
+                self.datos["envios"][eid] = envio
+                self.encolar(eid, list(envio["destinatarios"]))
+                creados.append(envio["titulo"])
+                personas_total += len(gente)
+        if not creados:
+            return {"ok": False, "mensaje": "No hay a quién hacer un envío nuevo."}
+        log("Envíos nuevos por repetición:", "; ".join(creados))
+        return {"ok": True, "mensaje": "%s. %s." % ("Creado 1 envío nuevo" if len(creados) == 1 else "Creados %d envíos nuevos" % len(creados),
+                                                   frase_envio(personas_total))}
+
     def reenviar(self, eid, a):
         """a: 'pendientes' (sin enviar o con error), 'sin_responder' (recordatorio) o lista de ids."""
         with self.cerrojo:
@@ -1668,6 +1716,8 @@ def crear_manejador(estado):
                     res = estado.borrar_personas(quien if quien == "todas" or isinstance(quien, list) else [])
                 elif ruta == "/api/envio/crear":
                     res = estado.crear_envio(cuerpo, self.anfitrion())
+                elif ruta == "/api/envio/repetir":
+                    res = estado.repetir_envios(cuerpo.get("grupos"), self.anfitrion())
                 elif ruta == "/api/envio/reenviar":
                     res = estado.reenviar(str(cuerpo.get("id", "")), cuerpo.get("a"))
                 elif ruta == "/api/envio/cambiar":

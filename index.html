@@ -349,7 +349,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
 var NE={cert:false,cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
-var PREF="";
+var PREF="",BLOQUE=null;
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""},csv:{departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
 
@@ -394,6 +394,31 @@ function statsPregunta(p,fs){
     if(acierta(p,v))s.aciertos++});
   return s;
 }
+
+/* -------------------------------------------------------- reenvíos en bloque */
+function claveCuest(e){return e.cuestionario.id||e.cuestionario.titulo}
+/* Situación de cada persona en cada cuestionario, mirando todos los envíos (no solo los filtrados). */
+function situaciones(){
+  if(D._sit)return D._sit;var m={};
+  ordenEnvios(D.envios).forEach(function(e){e.destinatarios.forEach(function(d){
+    var k=d.email+"|"+claveCuest(e),x=m[k]=m[k]||{aprobado:false,respondio:false,pendienteAbierto:false,ultimo:null},f={d:d,e:e};
+    if(d.respondido){x.respondio=true;if(e.cuestionario.tipo!=="evaluacion"||d.nota==null||aprobo(f))x.aprobado=true}
+    else if(!e.cerrado)x.pendienteAbierto=true;
+    x.ultimo=f})});
+  return D._sit=m}
+/* Filas a las que se les puede mandar un recordatorio: sin responder, en un envío que sigue abierto. */
+function paraRecordar(fs){return fs.filter(function(f){return !f.d.respondido&&!f.e.cerrado&&!f.d.cola})}
+/* Personas que necesitan un envío nuevo porque su enlace ya no sirve: no aprobaron (si conSuspensos) o se les cerró el plazo sin responder. */
+function paraNuevoEnvio(fs,conSuspensos){
+  var S=situaciones(),vistos={},grupos={},n=0;
+  fs.forEach(function(f){var k=f.d.email+"|"+claveCuest(f.e),x=S[k];if(!x||vistos[k])return;vistos[k]=1;
+    if(x.aprobado||x.pendienteAbierto)return;if(x.respondio&&!conSuspensos)return;
+    var o=x.ultimo.e;(grupos[o.id]=grupos[o.id]||{envio:o.id,titulo:o.titulo,emails:[]}).emails.push(f.d.email);n++});
+  return{grupos:Object.keys(grupos).map(function(k){return grupos[k]}),n:n}}
+function botonesBloque(fs,conSuspensos){
+  if(!D.admin)return"";var r=paraRecordar(fs),nv=paraNuevoEnvio(fs,conSuspensos);BLOQUE={recordar:r,nuevo:nv,conSuspensos:conSuspensos};
+  return(r.length?'<button class="btn" type="button" data-accion="bloque-recordar" title="Reenvía el correo, como recordatorio, a quien no ha respondido y aún está a tiempo">Recordar a los '+r.length+' pendientes</button>':'')+
+    (nv.n?'<button class="btn principal" type="button" data-accion="bloque-nuevo" title="Crea un envío nuevo con el mismo cuestionario para quien ya no puede responder con su enlace">Nuevo envío a '+nv.n+(conSuspensos?' que no aprobaron o no respondieron':' que no respondieron a tiempo')+'</button>':'')}
 
 /* ----------------------------------------------------------- certificados */
 function aprobo(f){var c=f.e.cuestionario;return c.tipo==="evaluacion"&&!!f.d.respondido&&f.d.nota!=null&&f.d.nota>=c.aprobado}
@@ -648,7 +673,7 @@ function vRespuestas(){
   var cols=colsRespuestas().filter(function(c){return(c.h||c.v)&&!(c.unEnvio&&F.envio)}),iResp=cols.map(function(c){return c.t}).indexOf("Respondido");
   var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:iResp,d:-1}});
   TABLAS.respuestas.cols=colsRespuestas();
-  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" Al final de cada fila puedes reenviar el correo a quien no ha respondido y enviar el certificado a quien ha aprobado.":""),h,buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
+  return sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" Al final de cada fila puedes reenviar el correo a quien no ha respondido y enviar el certificado a quien ha aprobado.":""),h,botonesBloque(fs,false)+buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
 }
 
 function vPreguntas(){
@@ -700,7 +725,9 @@ function vDepartamentos(){
 function personasAgrupadas(){
   var g={};filas().forEach(function(f){var p=g[f.d.email]=g[f.d.email]||{email:f.d.email,nombre:f.d.nombre,departamento:f.d.departamento,empresa:f.d.empresa,fs:[]};p.fs.push(f)});
   return Object.keys(g).map(function(k){var p=g[k],r=resumen(p.fs);p.total=r.total;p.respondidos=r.respondidos;p.media=r.media;p.part=pct(r.respondidos,r.total);p.ultimo=p.fs.map(function(f){return f.d.respondido||""}).sort().pop()||null;
-    p.sinResp=p.fs.filter(function(f){return f.d.enviado&&!f.d.respondido}).length;p.susp=p.fs.filter(function(f){return f.d.respondido&&f.d.nota!=null&&f.d.nota<f.e.cuestionario.aprobado}).length;
+    var S=situaciones(),cu={};p.fs.forEach(function(f){var k=claveCuest(f.e);(cu[k]=cu[k]||[]).push(f)});p.sinResp=0;p.susp=0;
+    Object.keys(cu).forEach(function(k){var x=S[p.email+"|"+k];if(x&&x.aprobado)return;
+      if(cu[k].some(function(f){return f.d.respondido&&f.d.nota!=null&&!aprobo(f)}))p.susp++;else if(cu[k].some(function(f){return f.d.enviado&&!f.d.respondido}))p.sinResp++});
     p.motivo=[p.sinResp>=2?p.sinResp+" sin responder":"",p.susp?p.susp+" por debajo del aprobado":""].filter(Boolean).join(" · ");return p});
 }
 function vPersonas(){
@@ -723,7 +750,7 @@ function vPersonas(){
   var h=tabla("personas",cols.filter(function(c){return c.h||c.v}),ps,{clic:"persona",orden:{i:0,d:1}});TABLAS.personas.cols=cols;
   var faltanSaga=D.admin?todas.filter(function(p){return sagaDe(p.email).completa&&!(D.saga_enviados[p.email]||{}).enviado&&D.saga_cola.indexOf(p.email)<0}).length:0;
   var sub='<div class="subpestanas"><button type="button" data-accion="pref" data-v="" aria-selected="'+(PREF==="")+'">Todas<span>'+todas.length+'</span></button><button type="button" data-accion="pref" data-v="1" aria-selected="'+(PREF==="1")+'">A reforzar<span>'+nRef+'</span></button></div>';
-  return sub+tarjeta(PREF?"Lista de refuerzo":"Personas",PREF?"Personas con dos o más cuestionarios enviados sin responder, o con alguna evaluación por debajo del aprobado. Pulsa una fila para ver su historial.":"Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas",PREF?"lista-de-refuerzo":"personas")+(faltanSaga?'<button class="btn principal" type="button" data-accion="saga-todos" data-n="'+faltanSaga+'">Enviar el certificado del programa a '+faltanSaga+'</button>':''));
+  return sub+tarjeta(PREF?"Lista de refuerzo":"Personas",PREF?"Personas con dos o más cuestionarios sin responder, o con alguna evaluación por debajo del aprobado que no hayan superado después. Pulsa una fila para ver su historial."+(D.admin?" Con los botones puedes recordárselo a quien aún está a tiempo o hacer un envío nuevo a quien ya no puede responder con su enlace.":""):"Todo lo que ha recibido y respondido cada persona. Pulsa una fila para ver su historial.",h,buscador("personas","Buscar persona, correo o departamento")+btnCsv("personas",PREF?"lista-de-refuerzo":"personas")+(PREF?botonesBloque([].concat.apply([],ps.map(function(p){return p.fs})),true):"")+(faltanSaga?'<button class="btn principal" type="button" data-accion="saga-todos" data-n="'+faltanSaga+'">Enviar el certificado del programa a '+faltanSaga+'</button>':''));
 }
 
 /* ----------------------------------------------------------------- fichas */
@@ -985,6 +1012,14 @@ document.addEventListener("click",function(ev){
     case "cert-auto":accion("api/envio/cambiar",{id:d.envio,accion:"cert_auto",valor:!!d.v},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "saga-uno":accion("api/cert/saga",{emails:[d.email]},function(){$("ficha").close()});break;
     case "saga-todos":confirmar("Enviar el certificado del programa","Se enviará el certificado final a "+d.n+" persona(s) que han aprobado todas las evaluaciones del programa y aún no lo tienen.","Enviar certificados",function(){accion("api/cert/saga",{emails:"todos"})});break;
+    case "bloque-recordar":if(!BLOQUE||!BLOQUE.recordar.length)break;
+      var porEnvio={};BLOQUE.recordar.forEach(function(f){(porEnvio[f.e.id]=porEnvio[f.e.id]||{titulo:f.e.titulo,ids:[]}).ids.push(f.d.id)});var ks=Object.keys(porEnvio);
+      confirmar("Enviar recordatorios","Se reenviará el correo a "+BLOQUE.recordar.length+" destinatario(s) que no han respondido:\n"+ks.map(function(k){return "· "+porEnvio[k].titulo+": "+porEnvio[k].ids.length}).join("\n"),"Enviar recordatorios",function(){
+        var total=0,fallos=[],sig=function(i){if(i>=ks.length){aviso(fallos.length?"Algunos no salieron: "+fallos.join(" "):"Se están enviando "+total+" recordatorios.",fallos.length>0);return cargar()}
+          return api("api/envio/reenviar",{id:ks[i],a:porEnvio[ks[i]].ids}).then(function(j){if(j.ok)total+=porEnvio[ks[i]].ids.length;else fallos.push(porEnvio[ks[i]].titulo+": "+(j.mensaje||"error")+".");return sig(i+1)})};sig(0)});break;
+    case "bloque-nuevo":if(!BLOQUE||!BLOQUE.nuevo.n)break;var nv=BLOQUE.nuevo;
+      confirmar("Hacer un envío nuevo","Se creará un envío nuevo, con el mismo cuestionario y el mismo correo, para "+nv.n+" caso(s) en que la persona "+(BLOQUE.conSuspensos?"no aprobó o no respondió":"no respondió")+" y su enlace ya no sirve:\n"+nv.grupos.map(function(g){return "· "+g.titulo+": "+g.emails.length}).join("\n")+"\nCada envío nuevo aparece aparte en la pestaña Envíos, sin fecha límite.","Crear y enviar",function(){
+        accion("api/envio/repetir",{grupos:nv.grupos.map(function(g){return{envio:g.envio,emails:g.emails}})})});break;
     case "reenviar-uno":accion("api/envio/reenviar",{id:d.envio,a:[d.id]},function(){$("ficha").close()});break;
     case "envio-cerrar":accion("api/envio/cambiar",{id:d.envio,accion:"cerrar"},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "envio-abrir":accion("api/envio/cambiar",{id:d.envio,accion:"abrir"},function(){fichaEnvio(envioPorId(d.envio))});break;

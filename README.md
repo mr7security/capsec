@@ -79,7 +79,8 @@ Lectura de las métricas:
 - **Aciertos por tema**: cada pregunta de evaluación lleva un tema (se pone en el editor) y el panel agrupa los aciertos por tema.
 - **Comparativa**: evolución entre envíos con su variación, matrices de nota y de participación por departamento y envío, y mapa de participación frente a nota.
 - **Error más común**: en cada pregunta, la opción incorrecta más elegida.
-- **Lista de refuerzo** (pestaña Personas): quien tiene dos o más cuestionarios sin responder o alguna evaluación por debajo del aprobado.
+- **Lista de refuerzo** (pestaña Personas): quien tiene dos o más cuestionarios sin responder o alguna evaluación por debajo del aprobado. Si lo supera en un intento posterior, sale de la lista.
+- **Reenvíos en bloque** (administrador, en «A reforzar» y en «Quién ha respondido»): «Recordar a los pendientes» reenvía el correo a quien no ha respondido y sigue a tiempo; «Nuevo envío» crea un envío nuevo, copia del original y titulado «… · nuevo intento», para quien no aprobó o se quedó sin responder con el plazo cerrado, porque su enlace ya no admite respuestas.
 - **Cuánto tardan en responder** y cuántas respuestas llegan tras un recordatorio.
 - **Resumen para Dirección**: página imprimible o PDF, sin nombres, con lo que haya filtrado en ese momento.
 - **Informe para Gerencia**: página imprimible o PDF con nombres. Resumen por departamento y, para cada uno, quién ha respondido con su nota y quién no ha respondido. Respeta los filtros: con un departamento elegido sale solo el suyo.
