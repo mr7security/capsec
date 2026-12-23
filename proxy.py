@@ -1245,16 +1245,18 @@ class Estado:
         log("Envío creado:", envio["titulo"], "-", n, "destinatarios")
         return {"ok": True, "mensaje": "Envío creado. %s." % frase_envio(n), "id": eid}
 
-    def repetir_envios(self, grupos, host):
+    def repetir_envios(self, grupos, host, juntar=False):
         """Crea un envío nuevo, copia de otro, para las personas indicadas: quien no aprobó o no respondió
-        y ya no puede hacerlo con su enlace. grupos: [{"envio": id del envío de origen, "emails": [...]}]."""
+        y ya no puede hacerlo con su enlace. grupos: [{"envio": id del envío de origen, "emails": [...]}].
+        Con juntar, se añaden al envío de nuevo intento de ese cuestionario creado hoy, si sigue abierto,
+        para no llenar la lista de envíos cuando se va persona a persona."""
         if not isinstance(grupos, list) or not grupos:
             return {"ok": False, "mensaje": "No hay a quién hacer un envío nuevo."}
         with self.cerrojo:
             if not (self.demo or smtp_config()["configurado"]):
                 return {"ok": False, "mensaje": "El correo no está configurado en el servidor (SMTP_SERVIDOR y SMTP_REMITENTE)."}
             url_base = (self.cfg.get("url_base") or "").strip() or "http://" + host
-            creados, personas_total = [], 0
+            creados, personas_total, sumados = [], 0, 0
             for g in grupos[:50]:
                 origen = self.datos["envios"].get(str((g or {}).get("envio") or ""))
                 if not origen:
@@ -1268,6 +1270,30 @@ class Estado:
                                              "departamento": actual.get("departamento") or d.get("departamento", ""),
                                              "empresa": actual.get("empresa") or d.get("empresa", "")}
                 if not gente:
+                    continue
+                destino = None
+                if juntar:
+                    clave = origen["cuestionario"].get("id") or origen["cuestionario"].get("titulo")
+                    for e in self.datos["envios"].values():
+                        if (e.get("repite") and not self.cerrado(e) and e["creado"][:10] == ahora()[:10]
+                                and (e["cuestionario"].get("id") or e["cuestionario"].get("titulo")) == clave):
+                            destino = e
+                            break
+                if destino:
+                    ya = {d["email"] for d in destino["destinatarios"].values()}
+                    nuevos = []
+                    for p in gente.values():
+                        if p["email"] in ya:
+                            continue
+                        token = secrets.token_urlsafe(18)
+                        destino["destinatarios"][token] = dict(p, enviado=None, error="", cola=False, recordatorios=0,
+                                                               abierto=None, respondido=None, respuestas=None, nota=None)
+                        self.tokens[token] = destino["id"]
+                        nuevos.append(token)
+                    if nuevos:
+                        self.encolar(destino["id"], nuevos)
+                        sumados += len(nuevos)
+                        personas_total += len(nuevos)
                     continue
                 base = re.sub(r" · nuevo intento( \d+)?$", "", origen["titulo"])
                 previos = sum(1 for e in self.datos["envios"].values() if e["titulo"].startswith(base + " · nuevo intento"))
@@ -1287,8 +1313,11 @@ class Estado:
                 self.encolar(eid, list(envio["destinatarios"]))
                 creados.append(envio["titulo"])
                 personas_total += len(gente)
+        if not creados and not sumados:
+            return {"ok": False, "mensaje": "No hay a quién hacer un envío nuevo: ya tiene un intento abierto de hoy." if juntar else "No hay a quién hacer un envío nuevo."}
         if not creados:
-            return {"ok": False, "mensaje": "No hay a quién hacer un envío nuevo."}
+            self.guardar()
+            return {"ok": True, "mensaje": "Añadido al envío de nuevo intento de hoy. %s." % frase_envio(personas_total)}
         log("Envíos nuevos por repetición:", "; ".join(creados))
         return {"ok": True, "mensaje": "%s. %s." % ("Creado 1 envío nuevo" if len(creados) == 1 else "Creados %d envíos nuevos" % len(creados),
                                                    frase_envio(personas_total))}
@@ -1831,7 +1860,7 @@ def crear_manejador(estado):
                 elif ruta == "/api/envio/crear":
                     res = estado.crear_envio(cuerpo, self.anfitrion())
                 elif ruta == "/api/envio/repetir":
-                    res = estado.repetir_envios(cuerpo.get("grupos"), self.anfitrion())
+                    res = estado.repetir_envios(cuerpo.get("grupos"), self.anfitrion(), bool(cuerpo.get("juntar")))
                 elif ruta == "/api/envio/reenviar":
                     res = estado.reenviar(str(cuerpo.get("id", "")), cuerpo.get("a"))
                 elif ruta == "/api/envio/cambiar":

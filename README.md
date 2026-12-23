@@ -160,6 +160,9 @@ cuestionario y se ve una fila por persona, sumando todos los envíos que se le h
 
 Para cada persona se muestran los intentos (veces que ha respondido), la mejor nota y los
 reenvíos (recordatorios más envíos nuevos). Al pulsar una fila se ve cada envío e intento.
+Al final de cada fila, «Reenviar» manda un recordatorio a quien aún puede responder y
+«Nuevo intento» envía el cuestionario otra vez, con un enlace nuevo, a quien no aprobó o se
+quedó sin plazo. Los nuevos intentos del mismo día se juntan en un solo envío.
 «Detalle por envío» conserva la vista anterior, con una fila por persona y envío.
 
 ### Repetidos y buzones genéricos

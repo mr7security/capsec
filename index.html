@@ -747,7 +747,7 @@ function colsControl(ev){return [
     if(p.fApr){var d=p.fApr.d;return d.cert_cola?"":'<button class="btn" type="button" data-accion="cert-fila" data-envio="'+p.fApr.e.id+'" data-id="'+d.id+'" title="Enviarle por correo su certificado en PDF">'+(d.cert_enviado?"Reenviar cert.":"Enviar cert.")+'</button>'}
     if(p.fs.some(function(f){return f.d.cola}))return '<span class="suave">Enviando…</span>';
     if(p.abierta)return '<button class="btn" type="button" data-accion="reenviar-fila" data-envio="'+p.abierta.e.id+'" data-id="'+p.abierta.d.id+'" title="'+(p.abierta.d.enviado?"Enviarle otra vez el correo, como recordatorio":"Enviarle el correo")+'">'+(p.abierta.d.enviado?"Reenviar":"Enviar")+'</button>';
-    return '<span class="suave" title="Su enlace ya no sirve: usa el botón «Nuevo envío» de arriba">Necesita envío nuevo</span>'}}]:[])}
+    return '<button class="btn" type="button" data-accion="ctrl-nuevo" data-envio="'+p.ultimoF.e.id+'" data-email="'+esc(p.email)+'" title="'+(p.sit==="reprobado"?"No aprobó":"No respondió a tiempo")+': enviarle el cuestionario otra vez, con un enlace nuevo">Nuevo intento</button>'}}]:[])}
 function selectorModo(){return '<div class="subpestanas" style="margin-bottom:12px">'+[["cuestionario","Control por cuestionario"],["envio","Detalle por envío"]].map(function(x){return '<button type="button" data-accion="ctrl-modo" data-v="'+x[0]+'" aria-selected="'+(CTRL.modo===x[0])+'">'+x[1]+'</button>'}).join("")+'</div>'}
 function vControl(){
   var cs=cuestionariosEnviados();if(!cs.length)return selectorModo()+tarjeta("Control por cuestionario","",vacio("Todavía no hay envíos."));
@@ -770,7 +770,7 @@ function vControl(){
   var todas=colsControl(ev),cols=todas.filter(function(x){return x.h||x.v}),iSit=cols.map(function(x){return x.t}).indexOf("Situación");
   var h=tabla("control",cols,vis,{clic:"control",orden:{i:0,d:1}});TABLAS.control.cols=todas;
   var pend=[].concat.apply([],vis.filter(function(p){return p.sit!=="aprobado"&&p.sit!=="respondido"}).map(function(p){return p.fs}));
-  return selectorModo()+sel+kp+sub+tarjeta(esc(c.titulo),"Una fila por persona, sumando todos los envíos de este cuestionario. "+(ev?"Cuenta como aprobada quien tiene al menos una respuesta con nota de "+c.aprobado+" o más. ":"")+"Intentos son las veces que ha respondido; reenvíos, los recordatorios más los envíos nuevos que se le han hecho. Pulsa una fila para ver sus intentos.",h,botonesBloque(pend,true)+buscador("control","Buscar persona, correo o departamento")+btnCsv("control","control-"+norm(c.titulo).replace(/[^a-z0-9]+/g,"-").slice(0,40)));
+  return selectorModo()+sel+kp+sub+tarjeta(esc(c.titulo),"Una fila por persona, sumando todos los envíos de este cuestionario. "+(ev?"Cuenta como aprobada quien tiene al menos una respuesta con nota de "+c.aprobado+" o más. ":"")+"Intentos son las veces que ha respondido; reenvíos, los recordatorios más los envíos nuevos que se le han hecho. Pulsa una fila para ver sus intentos."+(D.admin?" Al final de cada fila: «Reenviar» manda un recordatorio a quien aún puede responder y «Nuevo intento» envía el cuestionario otra vez a quien no aprobó o se quedó sin plazo.":""),h,botonesBloque(pend,true)+buscador("control","Buscar persona, correo o departamento")+btnCsv("control","control-"+norm(c.titulo).replace(/[^a-z0-9]+/g,"-").slice(0,40)));
 }
 function fichaControl(p){
   var c=p.fs[0].e.cuestionario,ev=c.tipo==="evaluacion",h=cabFicha(p.nombre,esc(p.email)+(p.departamento?" · "+esc(p.departamento):"")+(p.empresa?" · "+esc(p.empresa):""));
@@ -778,6 +778,7 @@ function fichaControl(p){
     kpi("Intentos",p.intentos,"veces que ha respondido")+(ev&&p.mejor!=null?kpi("Mejor nota",n1(p.mejor),"aprobado: "+c.aprobado,tonoNota(p.mejor,c.aprobado)):"")+kpi("Reenvíos",p.reenvios,detalleReenvios(p)||"ninguno")+'</div>';
   h+='<div class="tarjeta" style="margin-top:12px"><div class="cab"><div><h2>Envíos e intentos</h2><p class="ayuda">Cada vez que se le ha enviado este cuestionario y qué hizo.</p></div></div><div class="tabla"><table><thead><tr><th>Envío</th><th>Enviado</th><th>Estado</th><th>Respondido</th>'+(ev?'<th class="num">Nota</th>':'')+'<th></th></tr></thead><tbody>'+
     p.fs.map(function(f,i){var d=f.d;return '<tr><td style="white-space:normal">'+esc(f.e.titulo)+'</td><td>'+(fFecha(d.enviado)||'<span class="suave">No salió</span>')+(d.recordatorios?'<span class="correo" style="font-family:var(--sans)">'+d.recordatorios+' recordatorio'+(d.recordatorios===1?'':'s')+'</span>':'')+'</td><td>'+eti(f.est)+(!d.respondido&&f.e.cerrado?' <span class="eti tenue">Cerrado</span>':'')+'</td><td>'+(fFecha(d.respondido)||"")+'</td>'+(ev?'<td class="num">'+(d.respondido&&d.nota!=null?'<b style="color:'+colorTono(tonoNota(d.nota,c.aprobado))+'">'+n1(d.nota)+'</b>':'')+'</td>':'')+'<td class="acc">'+(d.respondido?'<button class="btn" type="button" data-accion="ctrl-ver" data-email="'+esc(p.email)+'" data-i="'+i+'">Ver respuestas</button>':'')+'</td></tr>'}).join("")+'</tbody></table></div></div>';
+  if(D.admin&&!p.fApr&&p.sit!=="respondido"&&!p.fs.some(function(f){return f.d.cola}))h+='<div class="botonera" style="margin-top:12px">'+(p.abierta?'<button class="btn principal" type="button" data-accion="reenviar-uno" data-envio="'+p.abierta.e.id+'" data-id="'+p.abierta.d.id+'">'+(p.abierta.d.enviado?"Enviarle un recordatorio":"Volver a enviarle el correo")+'</button>':'<button class="btn principal" type="button" data-accion="ctrl-nuevo" data-ficha="1" data-envio="'+p.ultimoF.e.id+'" data-email="'+esc(p.email)+'">Enviarle un nuevo intento</button>')+'</div>';
   abrirFicha(h);
 }
 function vRespuestas(){
@@ -1114,6 +1115,7 @@ document.addEventListener("click",function(ev){
     case "fest":FEST=d.v;pintarTab();break;
     case "ctrl-modo":CTRL.modo=d.v;pintarTab();break;
     case "ctrl-sit":CTRL.sit=d.v;pintarTab();break;
+    case "ctrl-nuevo":b.disabled=true;b.textContent="Enviando…";accion("api/envio/repetir",{grupos:[{envio:d.envio,emails:[d.email]}],juntar:true}).then(function(){if(d.ficha)$("ficha").close();if(TAB==="respuestas")pintarTab()});break;
     case "ctrl-ver":var cp=CTRLP[d.email];if(cp&&cp.fs[+d.i])fichaRespuesta(cp.fs[+d.i]);break;
     case "pref":PREF=d.v;pintarTab();break;
     case "informe":abrirInforme();break;
