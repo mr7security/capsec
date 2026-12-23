@@ -349,7 +349,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 "use strict";
 var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",Z=1,sondeo=null,ED=null;
 var NE={cert:false,cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
-var PREF="",BLOQUE=null;
+var PREF="",BLOQUE=null,REVISION=null;
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""},csv:{departamento:"",empresa:""}};
 var COLORES=["var(--oro)","var(--azul)","var(--verde)","var(--lila)","var(--rosa)","var(--aviso)"];
 
@@ -393,6 +393,39 @@ function statsPregunta(p,fs){
     if(p.tipo==="unica")s.cuenta[v]++;else if(p.tipo==="multiple")v.forEach(function(i){s.cuenta[i]++});else{s.escala[v-1]++;s.suma+=v}
     if(acierta(p,v))s.aciertos++});
   return s;
+}
+
+/* ------------------------------------------------ repetidos y buzones genéricos */
+var GENERICOS=/^(cargas|info|informacion|admin|administracion|compras|ventas|rrhh|calidad|recepcion|contabilidad|facturas|facturacion|pedidos|almacen|logistica|expediciones|laboratorio|mantenimiento|comercial|export|marketing|soporte|cau|informatica|direccion|gerencia|oficina|produccion|no-?reply|noreply|buzon|contacto|atencion|clientes|proveedores|sistemas)[a-z]{0,2}\d{0,3}$/;
+function fichasNombre(n){return norm(n).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(function(t){return t&&["de","del","la","las","los","y","admin","adm"].indexOf(t)<0})}
+function esGenerico(p){var local=p.email.split("@")[0].toLowerCase(),t=fichasNombre(p.nombre);return GENERICOS.test(local.replace(/[._-]/g,""))||(t.length>0&&t.length<=2&&GENERICOS.test(t[0]))}
+function mismaPersona(a,b){var x=fichasNombre(a.nombre),y=fichasNombre(b.nombre);if(x.length<2||y.length<2)return false;var corto=x.length<=y.length?x:y,largo=corto===x?y:x;
+  return corto.every(function(t){return largo.indexOf(t)>=0})&&corto[0]===largo[0]}
+function revisarLista(){
+  var gen=D.personas.filter(esGenerico),genM={};gen.forEach(function(p){genM[p.email]=1});
+  var ps=D.personas.filter(function(p){return !genM[p.email]}),padre={},raiz=function(k){while(padre[k]!==k)k=padre[k];return k};
+  ps.forEach(function(p){padre[p.email]=p.email});
+  for(var i=0;i<ps.length;i++)for(var j=i+1;j<ps.length;j++)if(mismaPersona(ps[i],ps[j]))padre[raiz(ps[j].email)]=raiz(ps[i].email);
+  var g={};ps.forEach(function(p){var r=raiz(p.email);(g[r]=g[r]||[]).push(p)});
+  var dup=Object.keys(g).map(function(k){return g[k]}).filter(function(x){return x.length>1&&D.no_duplicados.indexOf(x.map(function(p){return p.email}).sort().join("|"))<0});
+  return{dup:dup,gen:gen}}
+function actividad(email){var r={env:0,resp:0};D.envios.forEach(function(e){e.destinatarios.forEach(function(d){if(d.email===email){r.env++;if(d.respondido)r.resp++}})});return r}
+function fichaRevision(){
+  var R=revisarLista(),h=cabFicha("Revisar repetidos y buzones genéricos","Se analiza la lista de destinatarios tal como está ahora en el panel.");
+  h+='<div class="tarjeta" style="margin-top:12px"><h2>Posibles personas repetidas ('+R.dup.length+')</h2><p class="ayuda">Nombres que coinciden con correos distintos. Elige el correo que se conserva y pulsa «Fusionar»: los demás se quitan de la lista y, en los envíos ya hechos, sus respuestas pasan al correo conservado. Si en un mismo envío estaban los dos, se queda la ficha con respuesta.</p>';
+  if(!R.dup.length)h+=vacio("No hay personas repetidas.");
+  R.dup.forEach(function(grupo,i){
+    var acts=grupo.map(function(p){return actividad(p.email)}),mejor=0;acts.forEach(function(a,k){var m=acts[mejor];if(a.resp>m.resp||(a.resp===m.resp&&a.env>m.env)||(a.resp===m.resp&&a.env===m.env&&/^\d+@/.test(grupo[mejor].email)&&!/^\d+@/.test(grupo[k].email)))mejor=k});
+    h+='<div class="tabla" style="margin-top:12px"><table><thead><tr><th>Conservar</th><th>Persona</th><th>Correo</th><th>Departamento</th><th>Empresa</th><th class="num">Envíos</th><th class="num">Respondidos</th></tr></thead><tbody>'+
+      grupo.map(function(p,k){return '<tr><td><input type="radio" name="dup-'+i+'" value="'+esc(p.email)+'"'+(k===mejor?" checked":"")+' aria-label="Conservar '+esc(p.email)+'" style="width:17px;height:17px;accent-color:var(--oro)"></td><td>'+esc(p.nombre)+'</td><td><span style="font-family:var(--mono);font-size:12.5px">'+esc(p.email)+'</span></td><td>'+esc(p.departamento||"–")+'</td><td>'+esc(p.empresa||"–")+'</td><td class="num">'+acts[k].env+'</td><td class="num">'+acts[k].resp+'</td></tr>'}).join("")+
+      '</tbody></table></div><div class="botonera" style="margin-top:8px"><button class="btn principal" type="button" data-accion="rev-fusionar" data-i="'+i+'">Fusionar en el correo elegido</button><button class="btn" type="button" data-accion="rev-distintas" data-i="'+i+'">Son personas distintas</button></div>'});
+  h+='</div><div class="tarjeta" style="margin-top:14px"><h2>Posibles buzones genéricos ('+R.gen.length+')</h2><p class="ayuda">Direcciones que no parecen de una persona, como «cargas@». Desmarca las que quieras mantener.</p>';
+  if(!R.gen.length)h+=vacio("No hay buzones genéricos.");
+  else{h+='<div class="tabla"><table><thead><tr><th>Quitar</th><th>Nombre</th><th>Correo</th><th>Departamento</th><th>Empresa</th><th class="num">Envíos</th><th class="num">Respondidos</th></tr></thead><tbody>'+
+      R.gen.map(function(p){var a=actividad(p.email);return '<tr><td><input type="checkbox" data-gen="'+esc(p.email)+'" checked aria-label="Quitar '+esc(p.email)+'" style="width:17px;height:17px;accent-color:var(--oro)"></td><td>'+esc(p.nombre)+'</td><td><span style="font-family:var(--mono);font-size:12.5px">'+esc(p.email)+'</span></td><td>'+esc(p.departamento||"–")+'</td><td>'+esc(p.empresa||"–")+'</td><td class="num">'+a.env+'</td><td class="num">'+a.resp+'</td></tr>'}).join("")+'</tbody></table></div>'+
+      '<label class="marca-c" style="margin-top:12px"><input type="checkbox" id="gen-envios" checked> Quitarlos también de los envíos ya hechos, para que no cuenten en las estadísticas ni en los informes</label>'+
+      '<div class="botonera" style="margin-top:10px"><button class="btn peligro" type="button" data-accion="rev-quitar-gen">Quitar los marcados</button></div>'}
+  h+='</div>';REVISION=R;abrirFicha(h);
 }
 
 /* -------------------------------------------------------- reenvíos en bloque */
@@ -905,7 +938,7 @@ function vDestinatarios(){
     '<button class="btn principal" type="button" data-accion="ds-mover" id="ds-b-mover"'+(n?"":" disabled")+'>Pasar los marcados a este departamento</button><button class="btn peligro" type="button" data-accion="ds-quitar" id="ds-b-quitar"'+(n?"":" disabled")+'>Quitar los marcados</button></div>';
   h+=tarjeta("Grupos por departamento",D.personas.length+" personas. Pulsa un departamento para ver su grupo. Para cambiar a una persona, escribe su departamento en la propia fila. Para mover a varias, márcalas, escribe el departamento de destino y pulsa «Pasar». Quitar a alguien no cambia los envíos ya hechos.",
     chips+barra+tabla("dest",cols,ps,{orden:{i:1,d:1},tope:1000,vacio:D.personas.length?"Nadie coincide.":"La lista está vacía. Añade personas a mano o sube un CSV."}),
-    buscador("dest","Buscar")+(D.personas.length?btnCsv("dest","destinatarios")+'<button class="btn peligro" type="button" data-accion="p-vaciar">Vaciar la lista</button>':''));
+    buscador("dest","Buscar")+(function(){if(!D.personas.length)return"";var r=revisarLista(),n=r.dup.length+r.gen.length;return '<button class="btn'+(n?" principal":"")+'" type="button" data-accion="rev-abrir">Revisar repetidos y genéricos'+(n?" ("+n+")":"")+'</button>'})()+(D.personas.length?btnCsv("dest","destinatarios")+'<button class="btn peligro" type="button" data-accion="p-vaciar">Vaciar la lista</button>':''));
   return h;
 }
 function vCorreo(){
@@ -1012,6 +1045,12 @@ document.addEventListener("click",function(ev){
     case "cert-auto":accion("api/envio/cambiar",{id:d.envio,accion:"cert_auto",valor:!!d.v},function(){fichaEnvio(envioPorId(d.envio))});break;
     case "saga-uno":accion("api/cert/saga",{emails:[d.email]},function(){$("ficha").close()});break;
     case "saga-todos":confirmar("Enviar el certificado del programa","Se enviará el certificado final a "+d.n+" persona(s) que han aprobado todas las evaluaciones del programa y aún no lo tienen.","Enviar certificados",function(){accion("api/cert/saga",{emails:"todos"})});break;
+    case "rev-abrir":fichaRevision();break;
+    case "rev-fusionar":var gr=REVISION.dup[+d.i],el=document.querySelector('input[name="dup-'+d.i+'"]:checked');if(!el)break;var cons=el.value,resto=gr.map(function(p){return p.email}).filter(function(x){return x!==cons});
+      confirmar("Fusionar personas","Se conservará "+cons+".\nSe quitará de la lista: "+resto.join(", ")+".\nEn los envíos ya hechos, lo que tuvieran esos correos pasa al conservado. No se puede deshacer.","Fusionar",function(){accion("api/personas/fusionar",{conservar:cons,quitar:resto},function(){fichaRevision()})});break;
+    case "rev-distintas":accion("api/personas/no_duplicado",{emails:REVISION.dup[+d.i].map(function(p){return p.email})},function(){fichaRevision()});break;
+    case "rev-quitar-gen":var qg=[].slice.call(document.querySelectorAll("[data-gen]:checked")).map(function(x){return x.dataset.gen}),deEnv=$("gen-envios").checked;if(!qg.length){aviso("No hay ninguno marcado.",true);break}
+      confirmar("Quitar buzones genéricos","Se quitarán "+qg.length+" dirección(es) de la lista de destinatarios"+(deEnv?" y de los envíos ya hechos, con las respuestas que tuvieran":"")+":\n"+qg.join("\n")+"\nNo se puede deshacer.","Quitar",function(){accion("api/personas/borrar",{emails:qg,de_envios:deEnv},function(){fichaRevision()})},true);break;
     case "bloque-recordar":if(!BLOQUE||!BLOQUE.recordar.length)break;
       var porEnvio={};BLOQUE.recordar.forEach(function(f){(porEnvio[f.e.id]=porEnvio[f.e.id]||{titulo:f.e.titulo,ids:[]}).ids.push(f.d.id)});var ks=Object.keys(porEnvio);
       confirmar("Enviar recordatorios","Se reenviará el correo a "+BLOQUE.recordar.length+" destinatario(s) que no han respondido:\n"+ks.map(function(k){return "· "+porEnvio[k].titulo+": "+porEnvio[k].ids.length}).join("\n"),"Enviar recordatorios",function(){

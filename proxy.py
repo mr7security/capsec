@@ -622,6 +622,8 @@ class Estado:
                         self.datos[k] = leido[k]
                 if isinstance(leido.get("secreto"), str):
                     self.datos["secreto"] = leido["secreto"]
+                if isinstance(leido.get("no_duplicados"), list):
+                    self.datos["no_duplicados"] = leido["no_duplicados"]
             except (ValueError, OSError) as e:
                 log("ERROR: no se pudo leer", ARCHIVO_ALMACEN, "-", e)
                 raise SystemExit("No arranco para no pisar los datos. Revisa o aparta data/almacen.json.")
@@ -985,6 +987,7 @@ class Estado:
                 "saga": [{"id": c["id"], "titulo": c["titulo"]} for c in self.lista_saga()],
                 "saga_enviados": dict(self.datos["saga_enviados"]),
                 "saga_cola": sorted(self.saga_cola),
+                "no_duplicados": list(self.datos.get("no_duplicados", [])),
                 "url_base": self.cfg.get("url_base", ""),
                 "correo": {"configurado": self.demo or c["configurado"], "servidor": c["servidor"], "puerto": c["puerto"],
                            "remitente": c["remitente"], "seguridad": c["seguridad"]},
@@ -1117,15 +1120,86 @@ class Estado:
         donde = cambios.get("departamento", cambios.get("empresa"))
         return {"ok": True, "mensaje": "%d persona(s) %s." % (n, "pasan a «%s»" % donde if donde else "quedan sin grupo")}
 
-    def borrar_personas(self, emails):
+    def borrar_personas(self, emails, de_envios=False):
+        """de_envios: quitarlas también de los envíos ya hechos, con sus respuestas."""
         with self.cerrojo:
             if emails == "todas":
                 n = len(self.datos["personas"])
                 self.datos["personas"] = {}
-            else:
-                n = sum(1 for e in emails if self.datos["personas"].pop(str(e).lower(), None))
+                self.guardar()
+                return {"ok": True, "mensaje": "%d persona(s) quitadas de la lista. Los envíos ya hechos no cambian." % n}
+            fuera = {str(e).lower() for e in emails}
+            n = sum(1 for e in fuera if self.datos["personas"].pop(e, None))
+            quitados = respuestas = 0
+            if de_envios:
+                for envio in self.datos["envios"].values():
+                    for token in [t for t, d in envio["destinatarios"].items() if d["email"] in fuera and not d.get("cola")]:
+                        d = envio["destinatarios"].pop(token)
+                        self.tokens.pop(token, None)
+                        quitados += 1
+                        respuestas += 1 if d.get("respondido") else 0
+                for e in fuera:
+                    self.datos["saga_enviados"].pop(e, None)
             self.guardar()
-        return {"ok": True, "mensaje": "%d persona(s) quitadas de la lista. Los envíos ya hechos no cambian." % n}
+        if not de_envios:
+            return {"ok": True, "mensaje": "%d persona(s) quitadas de la lista. Los envíos ya hechos no cambian." % n}
+        log("Personas quitadas de la lista y de los envíos:", ", ".join(sorted(fuera)))
+        return {"ok": True, "mensaje": "%d quitada(s) de la lista y %d ficha(s) quitada(s) de los envíos%s." % (
+            n, quitados, ", con %d respuesta(s) borrada(s)" % respuestas if respuestas else "")}
+
+    def fusionar_personas(self, conservar, quitar):
+        """Una misma persona con varios correos: deja uno y le pasa lo que tuvieran los demás.
+        En cada envío se queda con una sola ficha, la que tenga respuesta (y, entre dos respondidas, la mejor nota)."""
+        conservar = str(conservar or "").lower()
+        quitar = {str(e).lower() for e in (quitar if isinstance(quitar, list) else [])} - {conservar}
+        with self.cerrojo:
+            buena = self.datos["personas"].get(conservar)
+            if not buena or not quitar:
+                return {"ok": False, "mensaje": "Elige el correo que se conserva y al menos otro que se fusiona con él."}
+            movidos = descartados = 0
+            for envio in self.datos["envios"].values():
+                suyos = [(t, d) for t, d in envio["destinatarios"].items() if d["email"] == conservar or d["email"] in quitar]
+                if not suyos:
+                    continue
+                if any(d.get("cola") or d.get("cert_cola") for _, d in suyos):
+                    return {"ok": False, "mensaje": "Hay correos enviándose a esta persona. Espera a que terminen y vuelve a intentarlo."}
+
+                def valor(par):
+                    d = par[1]
+                    return (1 if d.get("respondido") else 0, d.get("nota") if d.get("nota") is not None else -1,
+                            1 if d["email"] == conservar else 0)
+                mejor = max(suyos, key=valor)
+                for token, d in suyos:
+                    if token != mejor[0]:
+                        del envio["destinatarios"][token]
+                        self.tokens.pop(token, None)
+                        descartados += 1
+                if mejor[1]["email"] != conservar:
+                    movidos += 1
+                mejor[1].update(email=conservar, nombre=buena["nombre"], departamento=buena.get("departamento", ""),
+                                empresa=buena.get("empresa", ""))
+            for e in quitar:
+                self.datos["personas"].pop(e, None)
+                viejo = self.datos["saga_enviados"].pop(e, None)
+                if viejo and conservar not in self.datos["saga_enviados"]:
+                    self.datos["saga_enviados"][conservar] = viejo
+            self.guardar()
+        log("Personas fusionadas en", conservar, "-", ", ".join(sorted(quitar)))
+        return {"ok": True, "mensaje": "Fusionado en %s: %d correo(s) quitado(s) de la lista%s%s." % (
+            conservar, len(quitar), ", %d envío(s) pasado(s) a su nombre" % movidos if movidos else "",
+            ", %d ficha(s) repetida(s) eliminada(s)" % descartados if descartados else "")}
+
+    def descartar_duplicado(self, emails):
+        """Recuerda que varios correos NO son la misma persona, para no volver a proponerlos."""
+        clave = "|".join(sorted({str(e).lower() for e in (emails if isinstance(emails, list) else [])}))
+        if "|" not in clave:
+            return {"ok": False, "mensaje": "No hay nada que descartar."}
+        with self.cerrojo:
+            lista = self.datos.setdefault("no_duplicados", [])
+            if clave not in lista:
+                lista.append(clave)
+            self.guardar()
+        return {"ok": True, "mensaje": "Anotado: no se volverán a proponer como la misma persona."}
 
     def crear_envio(self, cuerpo, host):
         with self.cerrojo:
@@ -1713,7 +1787,12 @@ def crear_manejador(estado):
                     res = estado.agrupar_personas(quien if isinstance(quien, list) else [], cuerpo)
                 elif ruta == "/api/personas/borrar":
                     quien = cuerpo.get("emails")
-                    res = estado.borrar_personas(quien if quien == "todas" or isinstance(quien, list) else [])
+                    res = estado.borrar_personas(quien if quien == "todas" or isinstance(quien, list) else [],
+                                                 bool(cuerpo.get("de_envios")))
+                elif ruta == "/api/personas/fusionar":
+                    res = estado.fusionar_personas(cuerpo.get("conservar"), cuerpo.get("quitar"))
+                elif ruta == "/api/personas/no_duplicado":
+                    res = estado.descartar_duplicado(cuerpo.get("emails"))
                 elif ruta == "/api/envio/crear":
                     res = estado.crear_envio(cuerpo, self.anfitrion())
                 elif ruta == "/api/envio/repetir":

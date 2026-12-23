@@ -148,6 +148,19 @@ Los **grupos son los departamentos**: se marcan personas en la lista, se escribe
 departamento (uno existente o uno nuevo) y se pasan a ese grupo. En **Nuevo envío** cada
 departamento aparece como un botón que marca o desmarca al grupo entero.
 
+### Repetidos y buzones genéricos
+
+En Destinatarios, el botón **Revisar repetidos y genéricos** analiza la lista real del panel:
+
+- **Posibles personas repetidas**: nombres que coinciden con correos distintos. Se elige el
+  correo que se conserva y se fusionan: los demás salen de la lista y, en los envíos ya
+  hechos, sus respuestas pasan al correo conservado. Si no son la misma persona, se marca
+  y no se vuelve a proponer.
+- **Posibles buzones genéricos** (como `cargas@`): se quitan de la lista y, si se quiere,
+  también de los envíos ya hechos.
+
+Un mismo correo nunca aparece dos veces: la lista se guarda por correo.
+
 ### Formato del CSV
 
     correo;nombre;departamento;empresa
