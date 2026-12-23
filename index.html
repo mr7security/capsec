@@ -347,7 +347,7 @@ td.acc .btn{padding:4px 9px;margin-left:4px}
 <script>
 (function(){
 "use strict";
-var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",CTRL={modo:"cuestionario",cuest:"",sit:""},CTRLP={},Z=1,sondeo=null,ED=null;
+var D=null,TAB="resumen",SUB="nuevo",F={envio:"",empresa:"",dep:""},ORD={},TABLAS={},BUSCA={},FEST="",CTRL={modo:"cuestionario",cuest:"",sit:""},CTRLP={},FTODAS=false,Z=1,sondeo=null,ED=null;
 var NE={cert:false,cuestionario:"",titulo:"",asunto:"",recordatorio:"",mensaje:"",limite:"",sel:{},emp:"",dep:"",q:"",tocado:{}};
 var PREF="",BLOQUE=null,REVISION=null;
 var DS={sel:{},dep:null,man:{correos:"",nombre:"",departamento:"",empresa:""},csv:{departamento:"",empresa:""}};
@@ -783,13 +783,22 @@ function fichaControl(p){
 }
 function vRespuestas(){
   if(CTRL.modo==="cuestionario")return vControl();
-  var todas=filas(),cuenta={};todas.forEach(function(f){cuenta[f.est]=(cuenta[f.est]||0)+1});
+  var brutas=filas(),ocultas=0,todas=brutas;
+  if(!F.envio&&!FTODAS){
+    /* Una fila por persona y cuestionario: la respuesta aprobada si la hay; si no, la del envío más reciente. */
+    var orden={},grupos={},claves=[];ordenEnvios(D.envios).forEach(function(e,i){orden[e.id]=i});
+    brutas.forEach(function(f){var k=f.d.email+"|"+claveCuest(f.e);if(!grupos[k]){grupos[k]=[];claves.push(k)}grupos[k].push(f)});
+    todas=claves.map(function(k){var g=grupos[k].slice().sort(function(a,b){return orden[a.e.id]-orden[b.e.id]}),ap=g.filter(aprobo)[0];return ap||g[g.length-1]});
+    ocultas=brutas.length-todas.length}
+  var cuenta={};todas.forEach(function(f){cuenta[f.est]=(cuenta[f.est]||0)+1});
   var fs=todas.filter(function(f){return(!FEST||f.est===FEST)&&coincide("respuestas",[f.d.nombre,f.d.email,f.d.departamento,f.d.empresa])});
   var sub='<div class="subpestanas">'+[["","Todos",todas.length]].concat(Object.keys(EST).filter(function(k){return cuenta[k]}).map(function(k){return[k,EST[k][0],cuenta[k]]})).map(function(s){return '<button type="button" data-accion="fest" data-v="'+s[0]+'" aria-selected="'+(FEST===s[0])+'">'+esc(s[1])+'<span>'+s[2]+'</span></button>'}).join("")+'</div>';
   var cols=colsRespuestas().filter(function(c){return(c.h||c.v)&&!(c.unEnvio&&F.envio)}),iResp=cols.map(function(c){return c.t}).indexOf("Respondido");
   var h=tabla("respuestas",cols,fs,{clic:"respuesta",orden:{i:iResp,d:-1}});
   TABLAS.respuestas.cols=colsRespuestas();
-  return selectorModo()+sub+tarjeta("Quién ha respondido","Una fila por persona y envío. Pulsa una fila para ver sus respuestas."+(D.admin?" Al final de cada fila puedes reenviar el correo a quien no ha respondido y enviar el certificado a quien ha aprobado.":""),h,botonesBloque(fs,false)+buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
+  var nota=F.envio?"":ocultas?'<div class="pie-tabla">Se muestra una fila por persona y cuestionario: la respuesta aprobada o, si no la hay, el envío más reciente. Hay '+ocultas+' fila'+(ocultas===1?"":"s")+' de envíos anteriores oculta'+(ocultas===1?"":"s")+'. <button class="btn" type="button" data-accion="ftodas" data-v="1">Mostrar todas</button></div>':FTODAS?'<div class="pie-tabla">Se muestran todas las filas, también las de envíos anteriores. <button class="btn" type="button" data-accion="ftodas" data-v="">Una fila por persona y cuestionario</button></div>':"";
+  h+=nota;
+  return selectorModo()+sub+tarjeta("Quién ha respondido",(F.envio||FTODAS?"Una fila por persona y envío.":"Una fila por persona y cuestionario.")+" Pulsa una fila para ver sus respuestas."+(D.admin?" Al final de cada fila puedes reenviar el correo a quien no ha respondido y enviar el certificado a quien ha aprobado.":""),h,botonesBloque(fs,false)+buscador("respuestas","Buscar persona, correo o departamento")+btnCsv("respuestas","quien-ha-respondido"));
 }
 
 function vPreguntas(){
@@ -1115,6 +1124,7 @@ document.addEventListener("click",function(ev){
     case "fest":FEST=d.v;pintarTab();break;
     case "ctrl-modo":CTRL.modo=d.v;pintarTab();break;
     case "ctrl-sit":CTRL.sit=d.v;pintarTab();break;
+    case "ftodas":FTODAS=!!d.v;pintarTab();break;
     case "ctrl-nuevo":b.disabled=true;b.textContent="Enviando…";accion("api/envio/repetir",{grupos:[{envio:d.envio,emails:[d.email]}],juntar:true}).then(function(){if(d.ficha)$("ficha").close();if(TAB==="respuestas")pintarTab()});break;
     case "ctrl-ver":var cp=CTRLP[d.email];if(cp&&cp.fs[+d.i])fichaRespuesta(cp.fs[+d.i]);break;
     case "pref":PREF=d.v;pintarTab();break;
