@@ -148,6 +148,20 @@ Los **grupos son los departamentos**: se marcan personas en la lista, se escribe
 departamento (uno existente o uno nuevo) y se pasan a ese grupo. En **Nuevo envío** cada
 departamento aparece como un botón que marca o desmarca al grupo entero.
 
+### Control por cuestionario
+
+La pestaña **Quién ha respondido** abre en «Control por cuestionario»: se elige un
+cuestionario y se ve una fila por persona, sumando todos los envíos que se le han hecho.
+
+- **Aprobaron**: tienen al menos una respuesta con la nota de aprobado, con el intento en
+  que lo lograron.
+- **Reprobaron**: respondieron, pero ninguna respuesta llega al aprobado.
+- **Sin responder**: no han respondido en ningún envío.
+
+Para cada persona se muestran los intentos (veces que ha respondido), la mejor nota y los
+reenvíos (recordatorios más envíos nuevos). Al pulsar una fila se ve cada envío e intento.
+«Detalle por envío» conserva la vista anterior, con una fila por persona y envío.
+
 ### Repetidos y buzones genéricos
 
 En Destinatarios, el botón **Revisar repetidos y genéricos** analiza la lista real del panel:

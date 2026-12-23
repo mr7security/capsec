@@ -1557,6 +1557,41 @@ def datos_demo(cfg):
                     d.update(recordatorios=1, ultimo_recordatorio=hace(dias - 5, 8))
             envio["destinatarios"][token] = d
         datos["envios"][eid] = envio
+    # Nuevos intentos de la primera evaluación para quien no la aprobó o no la respondió.
+    primero = next((e for e in sorted(datos["envios"].values(), key=lambda e: e["creado"])
+                    if e["cuestionario"]["tipo"] == "evaluacion"), None)
+    for dias, etiqueta in ((12, "segundo intento"), (4, "tercer intento")):
+        if not primero:
+            break
+        c, hechos = primero["cuestionario"], [e for e in datos["envios"].values() if e["cuestionario"]["id"] == primero["cuestionario"]["id"]]
+        aprobados = {d["email"] for e in hechos for d in e["destinatarios"].values()
+                     if d.get("respondido") and (d.get("nota") or 0) >= c["aprobado"]}
+        faltan = [p for p in datos["personas"].values() if p["email"] not in aprobados]
+        if not faltan:
+            break
+        eid = secrets.token_hex(4)
+        envio = {"id": eid, "creado": hace(dias, 8), "estado": "activo", "url_base": primero["url_base"],
+                 "limite": (date.today() + timedelta(days=dias + 3 if dias < 6 else 3 - dias)).isoformat(),
+                 "titulo": c["titulo"] + " · " + etiqueta, "asunto": primero["asunto"], "mensaje": primero["mensaje"],
+                 "repite": primero["id"], "cuestionario": copy.deepcopy(c), "destinatarios": {}}
+        for p in faltan:
+            d = dict(p, enviado=hace(dias, 8), error="", cola=False, recordatorios=0, abierto=None,
+                     respondido=None, respuestas=None, nota=None)
+            if azar.random() < .62:
+                cuando = hace(azar.randint(max(0, dias - 3), dias - 1), azar.randint(8, 17))
+                resp = {}
+                for q in c["preguntas"]:
+                    if q["tipo"] == "unica":
+                        resp[q["id"]] = q["correctas"][0] if azar.random() < .8 else azar.randrange(len(q["opciones"]))
+                    elif q["tipo"] == "multiple":
+                        resp[q["id"]] = list(q["correctas"]) if azar.random() < .7 else [0]
+                limpias, aciertos, puntuables, _ = corregir(c, resp)
+                d.update(abierto=cuando, respondido=cuando, respuestas=limpias, aciertos=aciertos,
+                         puntuables=puntuables, nota=round(100.0 * aciertos / puntuables, 1))
+            elif azar.random() < .5:
+                d.update(recordatorios=azar.randint(1, 2), ultimo_recordatorio=hace(max(0, dias - 2), 8))
+            envio["destinatarios"][secrets.token_urlsafe(18)] = d
+        datos["envios"][eid] = envio
     return datos
 
 
